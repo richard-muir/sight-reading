@@ -43,6 +43,7 @@ async function run(name, contextOptions) {
   if (namesBefore < notes) problems.push(`expected a name under each note, found ${namesBefore}`);
   await page.click('#namesBtn');
   if (await nameCount() !== 0) problems.push('note names still showing after pressing Names');
+  if ((await page.textContent('#bigNote')).trim() !== '?') problems.push('the Current note box still names the note with names off');
   await page.reload();
   if (await nameCount() !== 0) problems.push('note names came back after a reload');
   await page.keyboard.press('n');

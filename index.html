@@ -601,8 +601,9 @@ function renderInfo() {
   const show = hintsVisible();
   const big = $('bigNote');
   if (!note) return;
-  big.textContent = show ? noteName(note) : '?';
-  big.classList.toggle('hidden', !show);
+  const showName = show && settings.showNames;
+  big.textContent = showName ? noteName(note) : '?';
+  big.classList.toggle('hidden', !showName);
   $('fString').textContent = show ? `${STRINGS[f.si].name} string` : '?';
   $('fFinger').textContent = show ? (f.finger === '0' ? 'Open string (0)' : f.finger === 'T' ? 'Thumb' : `${f.finger}${f.ext ? ' — ' + f.ext : ''}`) : '?';
   $('fPos').textContent = show ? (f.n === 0 ? '—' : posName(f.base)) : '?';
@@ -620,7 +621,7 @@ function render() { renderStaff(); renderBoard(); renderInfo(); }
 function goTo(i) {
   state.idx = Math.max(0, Math.min(state.notes.length - 1, i));
   resetHold();
-  if (mic && !state.finished) setVerdict(hintsVisible() ? `Now play ${noteName(state.notes[state.idx])}.` : 'Now play the highlighted note.', '');
+  if (mic && !state.finished) setVerdict(hintsVisible() && settings.showNames ? `Now play ${noteName(state.notes[state.idx])}.` : 'Now play the highlighted note.', '');
   render();
 }
 
@@ -815,7 +816,7 @@ function evaluate(freq, now) {
   if (good) {
     wrongStart = null;
     if (holdStart == null) holdStart = now;
-    setVerdict(`Yes — ${noteName(note)}! Hold it…`, 'ok');
+    setVerdict(settings.showNames ? `Yes — ${noteName(note)}! Hold it…` : 'Yes! Hold it…', 'ok');
     if (now - holdStart >= 280) success();
   } else {
     holdStart = null;
@@ -840,7 +841,7 @@ function success() {
   if (state.startTime == null) state.startTime = performance.now();
   const i = state.idx;
   state.status[i] = state.missed[i] || state.revealed[i] ? 'retry' : 'correct';
-  setVerdict(`Correct: ${noteName(state.notes[i])} ✓`, 'ok');
+  setVerdict(settings.showNames ? `Correct: ${noteName(state.notes[i])} ✓` : 'Correct ✓', 'ok');
   render();
   setTimeout(() => {
     advancing = false;
