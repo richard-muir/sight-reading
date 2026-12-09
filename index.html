@@ -144,7 +144,6 @@
     <label>A4 =
       <input id="a4" type="number" min="400" max="460" value="440">
     </label>
-    <label class="check"><input id="showNames" type="checkbox" checked> Note names</label>
     <label class="check"><input id="testMode" type="checkbox"> Hide hints until played</label>
     <button id="newBtn" class="primary" title="New exercise (Enter)">New exercise</button>
   </div>
@@ -157,6 +156,7 @@
       <button id="playAllBtn" title="Play the whole line (P)">▶▶ Play all</button>
       <button id="nextBtn" title="Next note (→)">Next ▶</button>
       <button id="revealBtn" title="Reveal (R)">Reveal</button>
+      <button id="namesBtn" title="Show or hide the note names under the staff (N)" aria-pressed="true">Names: on</button>
       <span class="spacer"></span>
       <span class="score" id="score"></span>
       <button id="micBtn" title="Listen with the microphone (M)">🎤 Start listening</button>
@@ -195,7 +195,7 @@
         <div class="verdict" id="verdict">Press “Start listening”, then play the highlighted note. Hold it steady for a moment.</div>
       </div>
       <div class="help">
-        <kbd>Space</kbd> play note · <kbd>←</kbd>/<kbd>→</kbd> move · <kbd>P</kbd> play all · <kbd>R</kbd> reveal · <kbd>M</kbd> microphone · <kbd>Enter</kbd> new exercise.
+        <kbd>Space</kbd> play note · <kbd>←</kbd>/<kbd>→</kbd> move · <kbd>P</kbd> play all · <kbd>R</kbd> reveal · <kbd>N</kbd> note names on/off · <kbd>M</kbd> microphone · <kbd>Enter</kbd> new exercise.
         Click a note on the staff to jump to it, or click the fingerboard to hear any spot.
         Microphone works best with headphones or speakers turned down, so the app doesn't hear its own tone.
       </div>
@@ -902,7 +902,7 @@ function fillSelects() {
   $('bpm').value = settings.bpm;
   $('tol').value = String(settings.tol);
   $('a4').value = settings.a4;
-  $('showNames').checked = settings.showNames;
+  syncNamesBtn();
   $('testMode').checked = settings.testMode;
   syncKeyEnabled();
 }
@@ -926,7 +926,19 @@ bind('style', 'style', String, true);
 bind('bpm', 'bpm', Number, false);
 bind('tol', 'tol', Number, false);
 bind('a4', 'a4', v => Math.max(400, Math.min(460, Number(v) || 440)), false);
-bind('showNames', 'showNames', Boolean, false);
+function syncNamesBtn() {
+  const b = $('namesBtn');
+  b.textContent = settings.showNames ? 'Names: on' : 'Names: off';
+  b.classList.toggle('on', settings.showNames);
+  b.setAttribute('aria-pressed', String(settings.showNames));
+}
+function toggleNames() {
+  settings.showNames = !settings.showNames;
+  saveSettings();
+  syncNamesBtn();
+  render();
+}
+$('namesBtn').addEventListener('click', toggleNames);
 bind('testMode', 'testMode', Boolean, false);
 
 $('newBtn').addEventListener('click', () => { stopPlayAll(); generate(); });
@@ -948,6 +960,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'm' || k === 'M') toggleMic();
   else if (k === 'p' || k === 'P') playAll();
   else if (k === 'r' || k === 'R') reveal();
+  else if (k === 'n' || k === 'N') toggleNames();
 });
 
 fillSelects();

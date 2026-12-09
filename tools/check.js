@@ -37,6 +37,17 @@ async function run(name, contextOptions) {
   const notes = await page.locator('#staff .note-g').count();
   if (notes < 8) problems.push(`expected at least 8 notes on the staff, found ${notes}`);
 
+  // note names: on by default, the Names button hides them, and the choice survives a reload
+  const nameCount = () => page.locator('#staff .note-g text').count();
+  const namesBefore = await nameCount();
+  if (namesBefore < notes) problems.push(`expected a name under each note, found ${namesBefore}`);
+  await page.click('#namesBtn');
+  if (await nameCount() !== 0) problems.push('note names still showing after pressing Names');
+  await page.reload();
+  if (await nameCount() !== 0) problems.push('note names came back after a reload');
+  await page.keyboard.press('n');
+  if (await nameCount() < notes) problems.push('the N key did not turn note names back on');
+
   await page.click('#micBtn');
   await page.waitForTimeout(300);
   const setPitch = hz => page.evaluate(f => { window.__osc.frequency.value = f; }, hz);
