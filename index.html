@@ -175,7 +175,7 @@
   <div class="lower">
     <div class="card board-card">
       <h3>Fingerboard</h3>
-      <svg id="board" viewBox="0 0 300 690" preserveAspectRatio="xMidYMin meet" xmlns="http://www.w3.org/2000/svg"></svg>
+      <svg id="board" viewBox="0 0 300 710" preserveAspectRatio="xMidYMin meet" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>
     <div class="card info-card">
       <h3>Current note</h3>
@@ -487,11 +487,15 @@ function renderStaff() {
 }
 
 // ---------- Fingerboard rendering ----------
-const NUT_Y = 50, BOARD_H = 620, FRAC_MAX = 1 - Math.pow(2, -MAX_N / 12);
+// Drawn from the cellist's own view, looking down the fingerboard towards the bridge:
+// the nut is nearest (at the bottom), the bridge end is furthest away (at the top),
+// and the strings run C G D A from the player's left to right.
+const NUT_Y = 660, BOARD_H = 620, FRAC_MAX = 1 - Math.pow(2, -MAX_N / 12);
 const NUT_X = [117, 139, 161, 183], END_X = [82, 128, 172, 218];
-function yForN(n) { return NUT_Y + BOARD_H * (1 - Math.pow(2, -n / 12)) / FRAC_MAX; }
-function nForY(y) { const f = Math.min(Math.max((y - NUT_Y) / BOARD_H, 0), 1) * FRAC_MAX; return -12 * Math.log2(1 - f); }
-function xForString(si, y) { const t = (y - NUT_Y) / BOARD_H; return NUT_X[si] + (END_X[si] - NUT_X[si]) * t; }
+const OPEN_Y = NUT_Y + 10; // where an open string is marked, just past the nut
+function yForN(n) { return NUT_Y - BOARD_H * (1 - Math.pow(2, -n / 12)) / FRAC_MAX; }
+function nForY(y) { const f = Math.min(Math.max((NUT_Y - y) / BOARD_H, 0), 1) * FRAC_MAX; return -12 * Math.log2(1 - f); }
+function xForString(si, y) { const t = (NUT_Y - y) / BOARD_H; return NUT_X[si] + (END_X[si] - NUT_X[si]) * t; }
 
 let boardLive = null; // { si, n, good }
 let boardClick = null; // { si, n } briefly shown after clicking the board
@@ -505,9 +509,13 @@ function renderBoard() {
   el('stop', { offset:'0.5', 'stop-color':'#2b221d' }, grad);
   el('stop', { offset:'1', 'stop-color':'#14100e' }, grad);
 
-  const bottom = NUT_Y + BOARD_H;
-  el('path', { d:`M${NUT_X[0]-16},${NUT_Y} L${NUT_X[3]+16},${NUT_Y} L${END_X[3]+24},${bottom} L${END_X[0]-24},${bottom} Z`, fill:'url(#ebony)' }, svg);
-  el('rect', { x:NUT_X[0] - 18, y:NUT_Y - 7, width:NUT_X[3] - NUT_X[0] + 36, height:7, rx:2, fill:'#e9dfcc' }, svg);
+  const far = NUT_Y - BOARD_H; // the bridge end of the fingerboard
+  el('path', { d:`M${NUT_X[0]-16},${NUT_Y} L${NUT_X[3]+16},${NUT_Y} L${END_X[3]+24},${far} L${END_X[0]-24},${far} Z`, fill:'url(#ebony)' }, svg);
+  el('rect', { x:NUT_X[0] - 18, y:NUT_Y, width:NUT_X[3] - NUT_X[0] + 36, height:7, rx:2, fill:'#e9dfcc' }, svg);
+  [[150, 16, 'middle', '↑ towards the bridge'], [10, NUT_Y + 10, 'start', 'nut']].forEach(([x, y, anchor, lab]) => {
+    const t = el('text', { x, y, 'text-anchor':anchor, 'font-size':11, fill:'#9a8a75', 'font-style':'italic' }, svg);
+    t.textContent = lab;
+  });
 
   const f = state.fings[state.idx];
   const show = hintsVisible();
@@ -516,7 +524,7 @@ function renderBoard() {
   if (f && show && f.n > 0) {
     const lo = f.base >= 12 ? f.base : Math.min(f.base, f.n);
     const hi = f.base >= 12 ? f.base + 4 : Math.max(f.base + 3, f.n);
-    const y1 = yForN(lo) - 10, y2 = yForN(hi) + 10;
+    const y1 = yForN(hi) - 10, y2 = yForN(lo) + 10;
     el('rect', { x:END_X[0] - 30, y:y1, width:END_X[3] - END_X[0] + 60, height:y2 - y1, fill:'#b4452f', opacity:0.14, rx:6 }, svg);
     const t = el('text', { x:290, y:(y1 + y2) / 2 + 4, 'text-anchor':'end', 'font-size':11, fill:'#b4452f', 'font-weight':700 }, svg);
     t.textContent = f.base >= 12 ? 'thumb' : (POS_NAMES[f.base] || 'upper') + (POS_NAMES[f.base] ? ' pos.' : '');
@@ -538,8 +546,8 @@ function renderBoard() {
   // strings
   STRINGS.forEach((s, si) => {
     const active = f && show && f.si === si;
-    el('line', { x1:NUT_X[si], y1:NUT_Y - 20, x2:END_X[si], y2:bottom + 10, stroke: active ? '#f0c46a' : '#cfc6b6', 'stroke-width': [3.2, 2.6, 2.0, 1.5][si] + (active ? 0.6 : 0) }, svg);
-    const t = el('text', { x:NUT_X[si], y:NUT_Y - 26, 'text-anchor':'middle', 'font-size':15, 'font-weight':700, fill: active ? '#b4452f' : '#5a4c3c' }, svg);
+    el('line', { x1:NUT_X[si], y1:NUT_Y + 20, x2:END_X[si], y2:far - 10, stroke: active ? '#f0c46a' : '#cfc6b6', 'stroke-width': [3.2, 2.6, 2.0, 1.5][si] + (active ? 0.6 : 0) }, svg);
+    const t = el('text', { x:NUT_X[si], y:NUT_Y + 38, 'text-anchor':'middle', 'font-size':15, 'font-weight':700, fill: active ? '#b4452f' : '#5a4c3c' }, svg);
     t.textContent = s.name;
   });
 
@@ -549,30 +557,30 @@ function renderBoard() {
     STRINGS.forEach((s, si) => {
       const n = midi - s.midi;
       if (si === f.si || n < 0 || n > MAX_N) return;
-      const y = n === 0 ? NUT_Y - 10 : yForN(n);
+      const y = n === 0 ? OPEN_Y : yForN(n);
       el('circle', { cx:xForString(si, y), cy:y, r:7, fill:'none', stroke:'#f0c46a', 'stroke-width':1.5, 'stroke-dasharray':'3 2', opacity:0.75 }, svg);
     });
   }
 
   // target
   if (f && show) {
-    const y = f.n === 0 ? NUT_Y - 10 : yForN(f.n);
+    const y = f.n === 0 ? OPEN_Y : yForN(f.n);
     const x = xForString(f.si, y);
     el('circle', { cx:x, cy:y, r:13, fill: state.status[state.idx] === 'pending' ? '#b4452f' : '#2f8f4e', stroke:'#fff', 'stroke-width':2 }, svg);
     const t = el('text', { x, y:y + 5, 'text-anchor':'middle', 'font-size':14, 'font-weight':700, fill:'#fff' }, svg);
     t.textContent = f.finger;
   } else if (f && !show) {
-    const t = el('text', { x:150, y:NUT_Y + BOARD_H / 2, 'text-anchor':'middle', 'font-size':14, fill:'#cfc6b6' }, svg);
+    const t = el('text', { x:150, y:NUT_Y - BOARD_H / 2, 'text-anchor':'middle', 'font-size':14, fill:'#cfc6b6' }, svg);
     t.textContent = 'Hidden — play the note';
   }
 
   // where the player actually is (from the microphone)
   if (boardLive && boardLive.n >= -0.5 && boardLive.n <= MAX_N + 0.5) {
-    const y = boardLive.n <= 0 ? NUT_Y - 10 : yForN(boardLive.n);
+    const y = boardLive.n <= 0 ? OPEN_Y : yForN(boardLive.n);
     el('circle', { cx:xForString(boardLive.si, y), cy:y, r:10, fill:'none', stroke: boardLive.good ? '#5fd38a' : '#69a7ff', 'stroke-width':3 }, svg);
   }
   if (boardClick) {
-    const y = boardClick.n === 0 ? NUT_Y - 10 : yForN(boardClick.n);
+    const y = boardClick.n === 0 ? OPEN_Y : yForN(boardClick.n);
     const x = xForString(boardClick.si, y);
     el('circle', { cx:x, cy:y, r:9, fill:'#69a7ff' }, svg);
     const t = el('text', { x: x + (boardClick.si < 2 ? -16 : 16), y:y + 4, 'text-anchor': boardClick.si < 2 ? 'end' : 'start', 'font-size':13, 'font-weight':700, fill:'#fff', stroke:'#14100e', 'stroke-width':3, 'paint-order':'stroke' }, svg);
@@ -584,7 +592,7 @@ $('board').addEventListener('pointerdown', ev => {
   const svg = $('board');
   const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
   const p = pt.matrixTransform(svg.getScreenCTM().inverse());
-  const n = p.y < NUT_Y ? 0 : Math.min(MAX_N, Math.round(nForY(p.y)));
+  const n = p.y > NUT_Y ? 0 : Math.min(MAX_N, Math.round(nForY(p.y)));
   const y = n === 0 ? NUT_Y : yForN(n);
   let si = 0, bd = Infinity;
   for (let i = 0; i < 4; i++) { const d = Math.abs(xForString(i, y) - p.x); if (d < bd) { bd = d; si = i; } }
