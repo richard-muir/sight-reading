@@ -13,7 +13,7 @@ The microphone needs the page opened directly (from disk, or over https such as 
 
 Open `index.html` in a browser to try your changes; there is nothing to install or build. `node tools/check.js <folder>` runs a quick automated check with a fake microphone (it needs Playwright) and saves desktop and phone screenshots to that folder.
 
-Try changes locally first and put them live in batches: see `CLAUDE.md`, which Claude Code follows.
+Try changes locally first and push them to `main` in batches: see `CLAUDE.md`, which Claude Code follows.
 
 ## Deploy
 

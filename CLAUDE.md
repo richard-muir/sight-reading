@@ -25,11 +25,11 @@ For each change:
 
 ### Going live
 
-Only when the person says the batch is ready to go live:
+The site isn't in production, so pushing straight to `main` is fine: no pull request or review is needed. Just do it in batches:
 
-- Summarise in plain words what will change on the live site.
-- Open one pull request from your working branch into `main`, if they agree, and tell them the repository owner reviews and merges it. Merging is what puts it live.
-- Never push to `main` directly, never re-run or manually start the deploy workflow, and never open a pull request after each small change.
+- When the person says the batch is ready to go live, summarise in plain words what will change on the live site and ask them to confirm. Their yes is permission to push to `main`.
+- Then merge your working branch into `main` (or push your commits to `main`) and push once. That starts one deploy; the site updates a minute or two later.
+- Don't push to `main` after each small change, and don't re-run or manually start the deploy workflow unless asked.
 - Don't change `.github/workflows/pages.yml` without the owner's say-so: it is set to deploy only from `main` and to skip changes that don't affect the site (Markdown files, `tools/`, `.claude/`).
 
 ## How the code is laid out
