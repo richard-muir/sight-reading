@@ -621,7 +621,7 @@ function render() { renderStaff(); renderBoard(); renderInfo(); }
 function goTo(i) {
   state.idx = Math.max(0, Math.min(state.notes.length - 1, i));
   resetHold();
-  if (mic && !state.finished) setVerdict(hintsVisible() && settings.showNames ? `Now play ${noteName(state.notes[state.idx])}.` : 'Now play the highlighted note.', '');
+  if (mic && !state.finished) setVerdict(hintsVisible() ? `Now play ${noteName(state.notes[state.idx])}.` : 'Now play the highlighted note.', '');
   render();
 }
 
@@ -816,7 +816,7 @@ function evaluate(freq, now) {
   if (good) {
     wrongStart = null;
     if (holdStart == null) holdStart = now;
-    setVerdict(settings.showNames ? `Yes — ${noteName(note)}! Hold it…` : 'Yes! Hold it…', 'ok');
+    setVerdict(`Yes — ${noteName(note)}! Hold it…`, 'ok');
     if (now - holdStart >= 280) success();
   } else {
     holdStart = null;
@@ -841,7 +841,7 @@ function success() {
   if (state.startTime == null) state.startTime = performance.now();
   const i = state.idx;
   state.status[i] = state.missed[i] || state.revealed[i] ? 'retry' : 'correct';
-  setVerdict(settings.showNames ? `Correct: ${noteName(state.notes[i])} ✓` : 'Correct ✓', 'ok');
+  setVerdict(`Correct: ${noteName(state.notes[i])} ✓`, 'ok');
   render();
   setTimeout(() => {
     advancing = false;
