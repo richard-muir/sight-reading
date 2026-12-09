@@ -1,9 +1,16 @@
 name: Deploy to GitHub Pages
 
 # Publishes index.html (the cello sight-reader) to GitHub Pages.
+# Runs only when main changes in a way that affects the site, to save Actions minutes.
 # One-time setup: repository Settings > Pages > Source: "GitHub Actions".
 on:
   push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'tools/**'
+      - '.claude/**'
+      - '.gitignore'
   workflow_dispatch:
 
 permissions:

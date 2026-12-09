@@ -9,6 +9,12 @@ A single-page app for practising cello sight-reading. Everything lives in `index
 
 The microphone needs the page opened directly (from disk, or over https such as GitHub Pages), not inside another site's frame.
 
+## Working on it
+
+Open `index.html` in a browser to try your changes; there is nothing to install or build. `node tools/check.js <folder>` runs a quick automated check with a fake microphone (it needs Playwright) and saves desktop and phone screenshots to that folder.
+
+Try changes locally first and put them live in batches: see `CLAUDE.md`, which Claude Code follows.
+
 ## Deploy
 
-`.github/workflows/pages.yml` publishes `index.html` to GitHub Pages on every push to the default branch.
+`.github/workflows/pages.yml` publishes `index.html` to GitHub Pages when `main` changes. Changes that only touch Markdown files, `tools/` or `.claude/` don't trigger a deploy.
