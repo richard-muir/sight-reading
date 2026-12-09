@@ -705,9 +705,19 @@ function playAll() {
 let mic = null; // { stream, analyser, buf, src }
 let lastDetect = 0;
 const recent = [];
-let holdStart = null, wrongStart = null, wrongNote = null, advancing = false;
+let holdStart = null, lastGoodAt = 0, wrongStart = null, wrongNote = null, advancing = false;
+// A held note survives short blips (a bow change, a scratchy moment, a reading
+// that jumps an octave or wobbles out of tune) as long as they are shorter than this.
+const HOLD_NEEDED = 280, HOLD_GRACE = 350;
 
-function resetHold() { holdStart = null; wrongStart = null; wrongNote = null; recent.length = 0; }
+function resetHold() { holdStart = null; lastGoodAt = 0; wrongStart = null; wrongNote = null; recent.length = 0; }
+// Called on a reading that isn't the right note in tune: only give up on the
+// hold once the right note has been missing for longer than the grace period.
+function holdSlipping(now) {
+  if (holdStart != null && now - lastGoodAt <= HOLD_GRACE) return true;
+  holdStart = null;
+  return false;
+}
 
 function yin(buf, sr) {
   const tauMin = Math.floor(sr / 1100), tauMax = Math.min(Math.floor(sr / 58), Math.floor(buf.length / 2));
@@ -788,8 +798,12 @@ function micLoop(now) {
   if (now < suppressUntil) { showHeard(null, 'Playing reference tone…'); return; }
   const r = rms > 0.008 ? yin(mic.buf, ctx.sampleRate) : null;
   if (!r || r.clarity < 0.75 || r.freq < 55 || r.freq > 1100) {
-    recent.length = 0; holdStart = null; wrongStart = null;
+    // a brief unclear moment mid-hold: keep the hold and the last reading on show
+    if (!advancing && holdSlipping(now)) return;
+    const wasHolding = lastGoodAt && !advancing && !state.finished;
+    recent.length = 0; wrongStart = null; lastGoodAt = 0;
     showHeard(null, rms > 0.008 ? 'Listening… (no clear pitch)' : 'Listening… (silence)');
+    if (wasHolding) setVerdict(`Lost the note — play ${noteName(state.notes[state.idx])} again and hold it steady.`, 'warn');
     return;
   }
   recent.push(r.freq); if (recent.length > 5) recent.shift();
@@ -827,10 +841,12 @@ function evaluate(freq, now) {
   if (good) {
     wrongStart = null;
     if (holdStart == null) holdStart = now;
+    lastGoodAt = now;
     setVerdict(`Yes — ${noteName(note)}! Hold it…`, 'ok');
-    if (now - holdStart >= 280) success();
+    if (now - holdStart >= HOLD_NEEDED) success();
   } else {
-    holdStart = null;
+    // a short wobble or octave jump while holding the right note: ignore it
+    if (holdSlipping(now)) return;
     const semis = nearest - target;
     if (semis === 0) {
       setVerdict(cents < 0 ? `Right note, a little flat (${Math.round(cents)}¢) — move up slightly.` : `Right note, a little sharp (+${Math.round(cents)}¢) — move down slightly.`, 'warn');

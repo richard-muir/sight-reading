@@ -62,6 +62,20 @@ async function run(name, contextOptions) {
   const score = await page.textContent('#score');
   if (!/^Note 4 /.test(score)) problems.push(`after three correct notes the score reads "${score}"`);
 
+  // a held note with short blips (a moment of silence, then a reading an octave low)
+  // should still count, as real cello notes often do this
+  await setPitch(await targetHz());
+  const blips = setInterval(() => page.evaluate(() => {
+    const o = window.__osc, f = o.frequency.value;
+    o.frequency.value = 0.0001; setTimeout(() => { o.frequency.value = f / 2; }, 60);
+    setTimeout(() => { o.frequency.value = f; }, 110);
+  }).catch(() => {}), 170);
+  await page.waitForTimeout(1500);
+  clearInterval(blips);
+  await page.waitForTimeout(150);
+  const score2 = await page.textContent('#score');
+  if (!/^Note 5 /.test(score2)) problems.push(`a held note with short blips did not count: the score reads "${score2}"`);
+
   // play a wrong note (two semitones high) and expect feedback
   await setPitch((await targetHz()) * Math.pow(2, 2 / 12));
   await page.waitForTimeout(1200);
