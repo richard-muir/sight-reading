@@ -467,19 +467,8 @@ function generateScale() {
     for (let d = top - 1; d >= 0; d--) down.push(mk(d, downSteps));
     notes = up.concat(down);
   }
-  // Clefs, as a cellist would read them: bass clef low down, tenor clef higher up,
-  // treble clef for the very top. Lines that never go above E4 stay in bass clef.
-  const maxMidi = Math.max(...notes.map(n => n.midi));
-  let clef = 'bass';
-  const clefs = notes.map(n => {
-    if (maxMidi > 64) {
-      if (clef === 'bass' && n.midi >= 60) clef = 'tenor';
-      else if (clef === 'tenor' && n.midi <= 55) clef = 'bass';
-      else if (clef === 'tenor' && n.midi >= 72 && maxMidi > 74) clef = 'treble';
-      else if (clef === 'treble' && n.midi <= 67) clef = 'tenor';
-    }
-    return clef;
-  });
+  // Emily's choice: scales stay in bass clef all the way, with ledger lines for high notes.
+  const clefs = notes.map(() => 'bass');
   const what = arp ? 'arpeggio' : key.minor ? `${form} minor scale` : 'major scale';
   const title = arp ? `${key.name} arpeggio` : key.minor ? `${key.name} scale (${form})` : `${key.name} scale`;
   const tooHigh = octs < settings.scOct ? ` · ${settings.scOct} octaves would go too high for this key, so this is ${octs}` : '';
@@ -530,7 +519,9 @@ function hintsVisible(i = state.idx) {
 }
 
 // ---------- Staff rendering ----------
-const GAP = 10, TOP = 50, BOTTOM = TOP + 4 * GAP;
+// TOP moves down when a line has very high notes, to make room for their ledger lines.
+const GAP = 10;
+let TOP = 50, BOTTOM = TOP + 4 * GAP;
 // size < 1 draws a smaller clef, as used for a clef change partway along the line.
 function drawClef(svg, clef, x, size = 1) {
   const g = el('g', { transform: `translate(${x},${TOP + GAP * (1 - size)}) scale(${GAP * size})`, fill:'none', stroke:'#2a2118', 'stroke-linecap':'round', 'stroke-linejoin':'round' }, svg);
@@ -581,7 +572,9 @@ function renderStaff() {
     cur += spacing + (barred && (i + 1) % 4 === 0 ? 6 : 0);
   }
   const width = n ? xs[n - 1] + spacing + 6 : firstX + 40;
-  const height = 175;
+  const highest = Math.max(8, ...state.notes.map((nt, i) => nt.dia - CLEFS[clefs[i]].bottom));
+  TOP = Math.max(50, highest * GAP / 2 - 28); BOTTOM = TOP + 4 * GAP;
+  const height = 175 + (TOP - 50);
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   // long scale lines keep their notes a readable size and scroll sideways instead
   svg.style.minWidth = barred ? '' : Math.max(560, Math.round(width * 0.8)) + 'px';
