@@ -88,10 +88,67 @@ async function run(name, contextOptions) {
   return { name, errors, problems, shot };
 }
 
+// The Scales and Arpeggios tab: the right number of notes, the microphone moves along,
+// and the tabs switch back and forth.
+async function runScales(name, contextOptions) {
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const context = await browser.newContext(contextOptions);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(fakeMic);
+  await page.goto(page_url);
+  const problems = [];
+  const count = () => page.locator('#staff .note-g').count();
+
+  await page.click('#tabScales');
+  if (!(await page.isVisible('#scKey'))) problems.push('the Scales tab did not show the key dropdown');
+  if (await page.isVisible('#level')) problems.push('the Scales tab still shows the Level dropdown');
+  await page.selectOption('#scKey', 'C');
+  await page.selectOption('#scOct', '2');
+  await page.selectOption('#scType', 'scale');
+  if (await count() !== 29) problems.push(`a two-octave C major scale should have 29 notes, found ${await count()}`);
+  await page.selectOption('#scType', 'arpeggio');
+  if (await count() !== 13) problems.push(`a two-octave C major arpeggio should have 13 notes, found ${await count()}`);
+  // every key draws without errors, in every form
+  const keys = await page.$$eval('#scKey option', os => os.map(o => o.value));
+  for (const k of keys) for (const t of ['scale', 'arpeggio']) {
+    await page.selectOption('#scKey', k); await page.selectOption('#scType', t);
+  }
+  if (keys.length !== 24) problems.push(`expected 24 keys, found ${keys.length}`);
+
+  await page.selectOption('#scKey', 'D');
+  await page.selectOption('#scType', 'scale');
+  await page.click('#micBtn');
+  await page.waitForTimeout(300);
+  const setPitch = hz => page.evaluate(f => { window.__osc.frequency.value = f; }, hz);
+  for (let i = 0; i < 3; i++) {
+    await setPitch(parseFloat(await page.textContent('#fFreq')));
+    await page.waitForTimeout(1000);
+  }
+  const score = await page.textContent('#score');
+  if (!/^Note 4 of 29/.test(score)) problems.push(`after three correct scale notes the score reads "${score}"`);
+
+  const shot = path.join(outDir, `check-scales-${name}.png`);
+  await page.screenshot({ path: shot, fullPage: true });
+
+  // the choice of tab is remembered, and switching back gives the sight-reading page
+  await page.reload();
+  if (!(await page.isVisible('#scKey'))) problems.push('the Scales tab was not remembered after a reload');
+  await page.click('#tabSight');
+  if (!(await page.isVisible('#level'))) problems.push('the Sight Reading tab did not come back');
+  if (await count() < 8) problems.push('the Sight Reading tab has no notes after switching back');
+  await browser.close();
+  return { name: 'scales ' + name, errors, problems, shot };
+}
+
 (async () => {
   const results = [
     await run('desktop', { viewport: { width: 1280, height: 900 } }),
     await run('phone', { ...devices['iPhone 13'] }),
+    await runScales('desktop', { viewport: { width: 1280, height: 900 } }),
+    await runScales('phone', { ...devices['iPhone 13'] }),
   ];
   let ok = true;
   for (const r of results) {

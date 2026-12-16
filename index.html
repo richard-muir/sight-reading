@@ -103,28 +103,66 @@
   .banner { margin-top: 10px; padding: 10px 14px; border-radius: 8px; background: var(--ok-soft); color: var(--ok); font-weight: 600; display: none; }
   .banner.show { display: block; }
   .err { color: var(--accent); }
+  .tabs { display: flex; gap: 6px; padding: 10px 24px 0; max-width: 1200px; margin: 0 auto; border-bottom: 1px solid var(--line); }
+  .tabs button { border-radius: 10px 10px 0 0; border-bottom: none; margin-bottom: -1px; padding: 9px 18px; font-weight: 600; color: var(--muted); background: transparent; border-color: transparent; }
+  .tabs button:hover { background: #fbf5ea; border-color: var(--line); }
+  .tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); border-color: var(--line); border-bottom: 1px solid var(--card); }
+  body.mode-scales .sight-ctl, body:not(.mode-scales) .scale-ctl { display: none !important; }
+  .ex-title { margin: 0 0 6px; font-weight: 600; font-size: 15px; }
+  .ex-title .sub { color: var(--muted); font-weight: 400; font-size: 13px; }
+  @media (max-width: 760px) {
+    .tabs { padding: 8px 10px 0; }
+    .tabs button { flex: 1; justify-content: center; padding: 8px 6px; font-size: 14px; }
+  }
 </style>
 </head>
 <body>
 <header>
   <h1>Cello Sight-Reader</h1>
-  <p>Read the note, find it on the fingerboard, play it, and let the microphone check you.</p>
+  <p id="tagline">Read the note, find it on the fingerboard, play it, and let the microphone check you.</p>
 </header>
+<nav class="tabs" role="tablist" aria-label="Practice mode">
+  <button id="tabSight" role="tab" aria-selected="true" aria-controls="main">Sight Reading</button>
+  <button id="tabScales" role="tab" aria-selected="false" aria-controls="main">Scales and Arpeggios</button>
+</nav>
 
-<div class="wrap">
+<div class="wrap" id="main">
   <div class="card controls">
-    <label>Level
+    <label class="sight-ctl">Level
       <select id="level"></select>
     </label>
-    <label>Key
+    <label class="sight-ctl">Key
       <select id="key"></select>
     </label>
-    <label>Notes
+    <label class="scale-ctl">Key
+      <select id="scKey"></select>
+    </label>
+    <label class="scale-ctl">Scale or arpeggio
+      <select id="scType">
+        <option value="scale">Scale</option>
+        <option value="arpeggio">Arpeggio</option>
+      </select>
+    </label>
+    <label class="scale-ctl">Minor scale form
+      <select id="scMinor">
+        <option value="harmonic">Harmonic</option>
+        <option value="melodic">Melodic</option>
+        <option value="natural">Natural</option>
+      </select>
+    </label>
+    <label class="scale-ctl">Octaves
+      <select id="scOct">
+        <option value="1">1 octave</option>
+        <option value="2">2 octaves</option>
+        <option value="3">3 octaves</option>
+      </select>
+    </label>
+    <label class="sight-ctl">Notes
       <select id="length">
         <option>8</option><option selected>12</option><option>16</option>
       </select>
     </label>
-    <label>Melody
+    <label class="sight-ctl">Melody
       <select id="style">
         <option value="step">Mostly steps</option>
         <option value="leaps">Steps and leaps</option>
@@ -149,6 +187,7 @@
   </div>
 
   <div class="card">
+    <p class="ex-title scale-ctl" id="exTitle"></p>
     <div class="staff-scroll"><svg id="staff" xmlns="http://www.w3.org/2000/svg"></svg></div>
     <div class="transport">
       <button id="prevBtn" title="Previous note (←)">◀ Prev</button>
@@ -195,7 +234,7 @@
         <div class="verdict" id="verdict">Press “Start listening”, then play the highlighted note. Hold it steady for a moment.</div>
       </div>
       <div class="help">
-        <kbd>Space</kbd> play note · <kbd>←</kbd>/<kbd>→</kbd> move · <kbd>P</kbd> play all · <kbd>R</kbd> reveal · <kbd>N</kbd> note names on/off · <kbd>M</kbd> microphone · <kbd>Enter</kbd> new exercise.
+        <kbd>Space</kbd> play note · <kbd>←</kbd>/<kbd>→</kbd> move · <kbd>P</kbd> play all · <kbd>R</kbd> reveal · <kbd>N</kbd> note names on/off · <kbd>M</kbd> microphone · <kbd>Enter</kbd> <span id="enterHelp">new exercise</span>.
         Click a note on the staff to jump to it, or click the fingerboard to hear any spot.
         Microphone works best with headphones or speakers turned down, so the app doesn't hear its own tone.
       </div>
@@ -223,6 +262,36 @@ const KEYS = [
   { id:'Eb', label:'E♭ major / C minor', sharps:0, flats:3 },
   { id:'Ab', label:'A♭ major / F minor', sharps:0, flats:4 },
 ];
+// Keys for the Scales and Arpeggios tab: every major and minor key.
+// tonic = letter index and accidental of the home note; the key signature is
+// given by sharps/flats as in KEYS.
+function scaleKey(id, li, acc, minor, sharps, flats) {
+  const sig = sharps ? `${sharps} sharp${sharps > 1 ? 's' : ''}` : flats ? `${flats} flat${flats > 1 ? 's' : ''}` : 'no sharps or flats';
+  const name = LETTERS[li] + (acc === 1 ? '♯' : acc === -1 ? '♭' : '') + (minor ? ' minor' : ' major');
+  return { id, li, acc, minor, sharps, flats, name, label: `${name} (${sig})` };
+}
+const SCALE_KEYS = [
+  scaleKey('C',   0,  0, false, 0, 0), scaleKey('Db',  1, -1, false, 0, 5),
+  scaleKey('D',   1,  0, false, 2, 0), scaleKey('Eb',  2, -1, false, 0, 3),
+  scaleKey('E',   2,  0, false, 4, 0), scaleKey('F',   3,  0, false, 0, 1),
+  scaleKey('F#',  3,  1, false, 6, 0), scaleKey('G',   4,  0, false, 1, 0),
+  scaleKey('Ab',  5, -1, false, 0, 4), scaleKey('A',   5,  0, false, 3, 0),
+  scaleKey('Bb',  6, -1, false, 0, 2), scaleKey('B',   6,  0, false, 5, 0),
+  scaleKey('cm',  0,  0, true,  0, 3), scaleKey('c#m', 0,  1, true,  4, 0),
+  scaleKey('dm',  1,  0, true,  0, 1), scaleKey('ebm', 2, -1, true,  0, 6),
+  scaleKey('em',  2,  0, true,  1, 0), scaleKey('fm',  3,  0, true,  0, 4),
+  scaleKey('f#m', 3,  1, true,  3, 0), scaleKey('gm',  4,  0, true,  0, 2),
+  scaleKey('g#m', 4,  1, true,  5, 0), scaleKey('am',  5,  0, true,  0, 0),
+  scaleKey('bbm', 6, -1, true,  0, 5), scaleKey('bm',  6,  0, true,  2, 0),
+];
+// Semitones above the home note for each step of the scale (one octave).
+const SCALE_STEPS = {
+  major:    [0, 2, 4, 5, 7, 9, 11],
+  natural:  [0, 2, 3, 5, 7, 8, 10],
+  harmonic: [0, 2, 3, 5, 7, 8, 11],
+  melodic:  [0, 2, 3, 5, 7, 9, 11], // going up; coming down uses the natural minor
+};
+const SCALE_LOW = 36, SCALE_HIGH = 81; // C2 (open C string) to A5 (two octaves up the A string)
 const STRINGS = [
   { name:'C', midi:36 }, { name:'G', midi:43 }, { name:'D', midi:50 }, { name:'A', midi:57 },
 ];
@@ -270,8 +339,9 @@ function spell(midi, spelling) {
   const oct = Math.floor(natural / 12) - 1;
   return { midi, li: s.li, acc: s.acc, oct, dia: oct * 7 + s.li };
 }
+const ACC_TEXT = { '-2':'𝄫', '-1':'♭', '0':'', '1':'♯', '2':'𝄪' };
 function noteName(n, withOct = true) {
-  const a = n.acc === 1 ? '♯' : n.acc === -1 ? '♭' : '';
+  const a = ACC_TEXT[n.acc] || '';
   return LETTERS[n.li] + a + (withOct ? n.oct : '');
 }
 const SHARP_NAMES = ['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'];
@@ -323,6 +393,7 @@ function computeFingerings(notes) {
 
 // ---------- Exercise generation ----------
 function generate() {
+  if (settings.tab === 'scales') { generateScale(); return; }
   const level = LEVELS.find(l => l.id === settings.level);
   const key = KEYS.find(k => k.id === (level.forceKey || settings.key));
   const spelling = keySpelling(key);
@@ -353,10 +424,80 @@ function generate() {
       i = Math.max(0, Math.min(pool.length - 1, ni));
     }
   }
+  startLine(key, out.map(m => spell(m, spelling)), out.map(() => level.clef));
+}
+
+// A spelled note `deg` scale steps above the home note (deg may pass 7 for higher octaves).
+function scaleNote(tonicDia, tonicMidi, deg, semis) {
+  const d = tonicDia + deg;
+  const li = ((d % 7) + 7) % 7, oct = Math.floor(d / 7);
+  const midi = tonicMidi + semis;
+  const natural = (oct + 1) * 12 + LETTER_PC[li];
+  return { midi, li, acc: midi - natural, oct, dia: d };
+}
+// How many octaves fit on the cello for this key (starting from the lowest home note).
+function tonicMidiFor(k) { let m = SCALE_LOW + ((LETTER_PC[k.li] + k.acc) % 12 + 12) % 12; return m; }
+function octavesFit(k, want) {
+  let o = want;
+  while (o > 1 && tonicMidiFor(k) + 12 * o > SCALE_HIGH) o--;
+  return o;
+}
+function generateScale() {
+  const key = SCALE_KEYS.find(k => k.id === settings.scKey) || SCALE_KEYS[0];
+  const tonicMidi = tonicMidiFor(key);
+  const tonicOct = Math.floor((tonicMidi - key.acc) / 12) - 1;
+  const tonicDia = tonicOct * 7 + key.li;
+  const octs = octavesFit(key, settings.scOct);
+  const arp = settings.scType === 'arpeggio';
+  const form = key.minor ? settings.scMinor : 'major';
+  const mk = (deg, steps) => scaleNote(tonicDia, tonicMidi, deg, Math.floor(deg / 7) * 12 + steps[deg % 7]);
+  let notes;
+  if (arp) {
+    const steps = key.minor ? SCALE_STEPS.natural : SCALE_STEPS.major;
+    const up = [];
+    for (let o = 0; o < octs; o++) [0, 2, 4].forEach(d => up.push(mk(o * 7 + d, steps)));
+    up.push(mk(octs * 7, steps));
+    notes = up.concat(up.slice(0, -1).reverse());
+  } else {
+    const upSteps = SCALE_STEPS[form];
+    const downSteps = form === 'melodic' ? SCALE_STEPS.natural : upSteps;
+    const top = octs * 7;
+    const up = [], down = [];
+    for (let d = 0; d <= top; d++) up.push(mk(d, upSteps));
+    for (let d = top - 1; d >= 0; d--) down.push(mk(d, downSteps));
+    notes = up.concat(down);
+  }
+  // Clefs, as a cellist would read them: bass clef low down, tenor clef higher up,
+  // treble clef for the very top. Lines that never go above E4 stay in bass clef.
+  const maxMidi = Math.max(...notes.map(n => n.midi));
+  let clef = 'bass';
+  const clefs = notes.map(n => {
+    if (maxMidi > 64) {
+      if (clef === 'bass' && n.midi >= 60) clef = 'tenor';
+      else if (clef === 'tenor' && n.midi <= 55) clef = 'bass';
+      else if (clef === 'tenor' && n.midi >= 72 && maxMidi > 74) clef = 'treble';
+      else if (clef === 'treble' && n.midi <= 67) clef = 'tenor';
+    }
+    return clef;
+  });
+  const what = arp ? 'arpeggio' : key.minor ? `${form} minor scale` : 'major scale';
+  const title = arp ? `${key.name} arpeggio` : key.minor ? `${key.name} scale (${form})` : `${key.name} scale`;
+  const tooHigh = octs < settings.scOct ? ` · ${settings.scOct} octaves would go too high for this key, so this is ${octs}` : '';
+  $('exTitle').innerHTML = '';
+  $('exTitle').append(title + ' ');
+  const sub = document.createElement('span'); sub.className = 'sub';
+  sub.textContent = `· ${octs} octave${octs > 1 ? 's' : ''}, up and down · ${notes.length} notes${tooHigh}`;
+  $('exTitle').append(sub);
+  startLine(key, notes, clefs);
+}
+
+function startLine(key, notes, clefs) {
   state.key = key;
-  state.clef = level.clef;
-  state.notes = out.map(m => spell(m, spelling));
+  state.clef = clefs[0];
+  state.clefs = clefs;
+  state.notes = notes;
   state.fings = computeFingerings(state.notes);
+  const out = notes;
   state.status = out.map(() => 'pending');
   state.missed = out.map(() => false);
   state.revealed = out.map(() => false);
@@ -368,12 +509,12 @@ function generate() {
 }
 
 // ---------- State & settings ----------
-const DEFAULTS = { level:'all1', key:'C', length:12, style:'step', bpm:72, tol:25, a4:440, showNames:true, testMode:false };
+const DEFAULTS = { tab:'sight', scKey:'C', scType:'scale', scMinor:'harmonic', scOct:2, level:'all1', key:'C', length:12, style:'step', bpm:72, tol:25, a4:440, showNames:true, testMode:false };
 let settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('celloSR') || '{}')); } catch (e) {}
 function saveSettings() { try { localStorage.setItem('celloSR', JSON.stringify(settings)); } catch (e) {} }
 
-const state = { notes:[], fings:[], status:[], missed:[], revealed:[], idx:0, key:KEYS[0], clef:'bass', startTime:null, finished:false };
+const state = { notes:[], fings:[], status:[], missed:[], revealed:[], idx:0, key:KEYS[0], clef:'bass', clefs:[], startTime:null, finished:false };
 
 const $ = id => document.getElementById(id);
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -390,8 +531,9 @@ function hintsVisible(i = state.idx) {
 
 // ---------- Staff rendering ----------
 const GAP = 10, TOP = 50, BOTTOM = TOP + 4 * GAP;
-function drawClef(svg, clef, x) {
-  const g = el('g', { transform: `translate(${x},${TOP}) scale(${GAP})`, fill:'none', stroke:'#2a2118', 'stroke-linecap':'round', 'stroke-linejoin':'round' }, svg);
+// size < 1 draws a smaller clef, as used for a clef change partway along the line.
+function drawClef(svg, clef, x, size = 1) {
+  const g = el('g', { transform: `translate(${x},${TOP + GAP * (1 - size)}) scale(${GAP * size})`, fill:'none', stroke:'#2a2118', 'stroke-linecap':'round', 'stroke-linejoin':'round' }, svg);
   if (clef === 'treble') {
     el('path', { d:'M0.25,3.1 C0.25,2.5 -0.55,2.5 -0.55,3.1 C-0.55,3.95 0.95,4.05 0.95,3.05 C0.95,2.3 0.4,1.9 -0.1,1.45 C-0.85,0.75 -0.45,-1.35 0.3,-1.55 C0.75,-1.65 0.75,-0.55 0.25,-0.1 L0.5,5.0 C0.55,5.65 -0.35,5.75 -0.45,5.15', 'stroke-width':0.2 }, g);
     el('circle', { cx:-0.25, cy:5.1, r:0.28, fill:'#2a2118', stroke:'none' }, g);
@@ -408,22 +550,43 @@ function drawClef(svg, clef, x) {
     el('path', { d:`M0.67,${c} L0.95,${c+0.45} C1.15,${c+2.1} 2.15,${c+2.15} 2.05,${c+1.15} C2.0,${c+0.75} 1.55,${c+0.75} 1.55,${c+1.15}`, 'stroke-width':0.2 }, g);
   }
 }
-function yForDia(d) { return BOTTOM - (d - CLEFS[state.clef].bottom) * GAP / 2; }
+function yForDia(d, clef = state.clef) { return BOTTOM - (d - CLEFS[clef].bottom) * GAP / 2; }
+// Draws an accidental sign centred at x, with y on the note's line or space.
+function drawAccidental(svg, acc, x, y) {
+  if (acc === 2) { // double sharp: a small bold x
+    el('path', { d:`M${x-3},${y-3} L${x+3},${y+3} M${x+3},${y-3} L${x-3},${y+3}`, stroke:'#2a2118', 'stroke-width':2.2, 'stroke-linecap':'round' }, svg);
+    return;
+  }
+  const glyph = { '-2':'𝄫', '-1':'♭', '0':'♮', '1':'♯' }[acc];
+  const t = el('text', { x, y: y + (acc === 1 || acc === 0 ? 5 : 3), 'font-size': acc === 0 ? 17 : 19, 'font-family':'Georgia, "Times New Roman", serif', fill:'#2a2118', 'text-anchor':'middle' }, svg);
+  t.textContent = glyph;
+}
 
 function renderStaff() {
   const svg = $('staff');
   svg.innerHTML = '';
   const clef = CLEFS[state.clef];
   const nAcc = state.key.sharps + state.key.flats;
-  const keyX = 52, timeX = keyX + nAcc * 10 + 8, firstX = timeX + 36, spacing = 46;
+  // Scales are written without a time signature or bar lines; sight-reading lines are in 4/4.
+  const barred = settings.tab !== 'scales';
+  const keyX = 52, timeX = keyX + nAcc * 10 + 8, firstX = barred ? timeX + 36 : timeX + 4, spacing = 46;
   const n = state.notes.length;
-  const width = firstX + n * spacing + Math.ceil(n / 4) * 6 + 10;
+  const clefs = state.notes.map((_, i) => state.clefs[i] || state.clef);
+  // note positions, leaving room for any clef change
+  const xs = [], clefChanges = [];
+  let cur = firstX + 10;
+  for (let i = 0; i < n; i++) {
+    if (i > 0 && clefs[i] !== clefs[i - 1]) { cur += 26; clefChanges.push({ x: cur - 44, clef: clefs[i] }); }
+    xs.push(cur);
+    cur += spacing + (barred && (i + 1) % 4 === 0 ? 6 : 0);
+  }
+  const width = n ? xs[n - 1] + spacing + 6 : firstX + 40;
   const height = 175;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  // long scale lines keep their notes a readable size and scroll sideways instead
+  svg.style.minWidth = barred ? '' : Math.max(560, Math.round(width * 0.8)) + 'px';
 
   // highlight current column
-  const xs = [];
-  for (let i = 0; i < n; i++) xs.push(firstX + i * spacing + Math.floor(i / 4) * 6 + 10);
   if (n) {
     const hx = xs[state.idx];
     el('rect', { x:hx - 19, y:8, width:38, height:height - 14, rx:8, fill: state.status[state.idx] === 'pending' ? '#f6ddd5' : '#dcf0e2' }, svg);
@@ -441,15 +604,20 @@ function renderStaff() {
     t.textContent = state.key.sharps ? '♯' : '♭';
   });
   // time signature 4/4
-  ['4','4'].forEach((d, i) => {
+  clefChanges.forEach(c => drawClef(svg, c.clef, c.x + (c.clef === 'treble' ? 6 : 0), 0.75));
+  if (barred) ['4','4'].forEach((d, i) => {
     const t = el('text', { x:timeX + 8, y:TOP + 18 + i * 20, 'font-size':22, 'font-weight':700, 'font-family':'Georgia, serif', 'text-anchor':'middle', fill:'#2a2118' }, svg);
     t.textContent = d;
   });
 
+  // accidentals in force: start from the key signature; a sharp, flat or natural
+  // lasts until the next bar line (scales have none, so for the whole line)
+  const keyAcc = keyAccidentals(state.key);
+  let inForce = {};
   state.notes.forEach((note, i) => {
     const x = xs[i];
-    const y = yForDia(note.dia);
-    const s = note.dia - clef.bottom; // staff step: 0 bottom line, 8 top line
+    const y = yForDia(note.dia, clefs[i]);
+    const s = note.dia - CLEFS[clefs[i]].bottom; // staff step: 0 bottom line, 8 top line
     const st = state.status[i];
     const color = i === state.idx && st === 'pending' ? '#b4452f'
       : st === 'correct' ? '#2f8f4e' : st === 'retry' ? '#c07f0c' : '#2a2118';
@@ -458,6 +626,9 @@ function renderStaff() {
     // ledger lines
     for (let L = -2; L >= s; L -= 2) el('line', { x1:x - 11, x2:x + 11, y1:BOTTOM - L * GAP / 2, y2:BOTTOM - L * GAP / 2, stroke:'#3a3027', 'stroke-width':1 }, g);
     for (let L = 10; L <= s; L += 2) el('line', { x1:x - 11, x2:x + 11, y1:BOTTOM - L * GAP / 2, y2:BOTTOM - L * GAP / 2, stroke:'#3a3027', 'stroke-width':1 }, g);
+    // sharp, flat or natural sign where the note differs from what is in force
+    const was = note.dia in inForce ? inForce[note.dia] : (keyAcc[LETTERS[note.li]] || 0);
+    if (note.acc !== was) { drawAccidental(g, note.acc, x - 15, y); inForce[note.dia] = note.acc; }
     // head + stem
     el('ellipse', { cx:x, cy:y, rx:6.4, ry:4.6, transform:`rotate(-20 ${x} ${y})`, fill:color }, g);
     if (s >= 4) el('line', { x1:x - 5.8, x2:x - 5.8, y1:y + 1.5, y2:Math.max(y + 34, BOTTOM - 4 * GAP / 2), stroke:color, 'stroke-width':1.4 }, g);
@@ -468,7 +639,8 @@ function renderStaff() {
       t.textContent = noteName(note, false);
     }
     // barline after every 4th note
-    if ((i + 1) % 4 === 0 && i < n - 1) {
+    if (barred && (i + 1) % 4 === 0 && i < n - 1) {
+      inForce = {};
       const bx = x + spacing / 2 + 3;
       el('line', { x1:bx, x2:bx, y1:TOP, y2:BOTTOM, stroke:'#3a3027', 'stroke-width':1 }, svg);
     }
@@ -891,7 +1063,7 @@ function finish() {
   const played = state.status.filter(s => s !== 'pending').length;
   const secs = state.startTime ? Math.round((performance.now() - state.startTime) / 1000) : 0;
   const b = $('banner');
-  b.textContent = `Finished! ${first} of ${total} first try` + (played < total ? ` (${total - played} skipped)` : '') + (secs ? ` · ${secs}s` : '') + '. Press Enter or “New exercise” for another line.';
+  b.textContent = `Finished! ${first} of ${total} first try` + (played < total ? ` (${total - played} skipped)` : '') + (secs ? ` · ${secs}s` : '') + (settings.tab === 'scales' ? '. Press Enter or “Start again” to play it again, or pick another key.' : '. Press Enter or “New exercise” for another line.');
   b.classList.add('show');
   setVerdict('Line complete.', 'ok');
   render();
@@ -925,6 +1097,17 @@ function fillSelects() {
   const ks = $('key');
   KEYS.forEach(k => { const o = document.createElement('option'); o.value = k.id; o.textContent = k.label; ks.appendChild(o); });
   lv.value = settings.level; ks.value = settings.key;
+  const sk = $('scKey');
+  [['Major keys', false], ['Minor keys', true]].forEach(([label, minor]) => {
+    const grp = document.createElement('optgroup'); grp.label = label;
+    SCALE_KEYS.filter(k => k.minor === minor).forEach(k => { const o = document.createElement('option'); o.value = k.id; o.textContent = k.label; grp.appendChild(o); });
+    sk.appendChild(grp);
+  });
+  if (!SCALE_KEYS.some(k => k.id === settings.scKey)) settings.scKey = 'C';
+  sk.value = settings.scKey;
+  $('scType').value = settings.scType;
+  $('scMinor').value = settings.scMinor;
+  $('scOct').value = String(settings.scOct);
   $('length').value = String(settings.length);
   $('style').value = settings.style;
   $('bpm').value = settings.bpm;
@@ -937,6 +1120,10 @@ function fillSelects() {
 function syncKeyEnabled() {
   const level = LEVELS.find(l => l.id === settings.level);
   $('key').disabled = !!level.forceKey;
+  // the minor scale form only matters for minor scales; 3 octaves only where it fits
+  const sk = SCALE_KEYS.find(k => k.id === settings.scKey) || SCALE_KEYS[0];
+  $('scMinor').disabled = !sk.minor || settings.scType !== 'scale';
+  $('scOct').querySelector('option[value="3"]').disabled = octavesFit(sk, 3) < 3;
 }
 function bind(id, prop, parse, regen) {
   $(id).addEventListener('change', e => {
@@ -948,6 +1135,10 @@ function bind(id, prop, parse, regen) {
   });
 }
 bind('level', 'level', String, true);
+bind('scKey', 'scKey', String, true);
+bind('scType', 'scType', String, true);
+bind('scMinor', 'scMinor', String, true);
+bind('scOct', 'scOct', Number, true);
 bind('key', 'key', String, true);
 bind('length', 'length', Number, true);
 bind('style', 'style', String, true);
@@ -968,6 +1159,29 @@ function toggleNames() {
 }
 $('namesBtn').addEventListener('click', toggleNames);
 bind('testMode', 'testMode', Boolean, false);
+
+// ---------- Tabs: Sight Reading / Scales and Arpeggios ----------
+const TAGLINES = {
+  sight: 'Read the note, find it on the fingerboard, play it, and let the microphone check you.',
+  scales: 'Pick a key, then play the scale or arpeggio up and down, one note at a time, while the microphone checks you.',
+};
+function setTab(tab, regen = true) {
+  if (tab !== 'scales') tab = 'sight';
+  settings.tab = tab;
+  saveSettings();
+  const sc = tab === 'scales';
+  document.body.classList.toggle('mode-scales', sc);
+  $('tabSight').setAttribute('aria-selected', String(!sc));
+  $('tabScales').setAttribute('aria-selected', String(sc));
+  $('tagline').textContent = TAGLINES[tab];
+  $('newBtn').textContent = sc ? 'Start again' : 'New exercise';
+  $('newBtn').title = sc ? 'Start the scale again (Enter)' : 'New exercise (Enter)';
+  $('enterHelp').textContent = sc ? 'start again' : 'new exercise';
+  try { history.replaceState(null, '', sc ? '#scales' : '#sight-reading'); } catch (e) {}
+  if (regen) { stopPlayAll(); generate(); }
+}
+$('tabSight').addEventListener('click', () => setTab('sight'));
+$('tabScales').addEventListener('click', () => setTab('scales'));
 
 $('newBtn').addEventListener('click', () => { stopPlayAll(); generate(); });
 $('prevBtn').addEventListener('click', () => goTo(state.idx - 1));
@@ -992,6 +1206,9 @@ document.addEventListener('keydown', e => {
 });
 
 fillSelects();
+if (location.hash === '#scales') settings.tab = 'scales';
+else if (location.hash === '#sight-reading') settings.tab = 'sight';
+setTab(settings.tab, false);
 generate();
 })();
 </script>
