@@ -34,7 +34,15 @@ The site isn't in production, so pushing straight to `main` is fine: no pull req
 
 ## How the code is laid out
 
-All in `index.html`, in this order inside the script:
+All in `index.html`, which holds three pages, chosen by the part of the address after `#`:
+
+- **Home (no `#`)**: the Circle of Fifths, a brass 12-pointed star of diamonds (`<section id="home">`, its own `<style>` block scoped to `#home` and its own script at the end). Click a diamond once to pick it (the rest fade), again to zoom in on it; when zoomed, the top half opens that major's scales and the bottom half the relative minor's. The centre button opens sight-reading in the bright keys. Its typeface ("IM Fell English", SIL Open Font License) is embedded in the page as base64.
+- **`#sight-reading?keys=C,F`**: sight-reading in those keys only (one at random per exercise; `F#/Gb` means both spellings; no list means every key). Each diamond is a key signature, so it covers the major and its relative minor.
+- **`#scales?key=am`**: Scales and Arpeggios, starting in that key (ids as in `SCALE_KEYS`).
+
+`route()` at the end of the app script reads the address and shows the right page. The practice pages are inside `<div id="app">`; the body has class `view-home` on the star. Old links to `#sight-reading` and `#scales` still work.
+
+The practice app's script, in this order:
 
 - **Music theory**: letters, keys, the four strings (C2 G2 D3 A3), levels, clefs and key-signature positions.
 - **Fingering**: `computeFingerings` picks a string, finger and hand position for each note, preferring to stay in the current position.
@@ -48,4 +56,5 @@ Things to keep working:
 - The microphone uses `getUserMedia` with echo cancellation, noise suppression and auto gain turned off. It only works when the page is opened directly (from disk or over https), not inside another site's frame.
 - The app ignores the microphone while its own reference tone plays (`suppressUntil`).
 - Under 760px wide, a compact tuner sits under the staff and the big tuner panel is hidden. Check phone screenshots after any layout change.
-- Settings are saved in `localStorage` under `celloSR`.
+- Settings are saved in `localStorage` under `celloSR` (the sight-reading key now comes from the star, not from settings).
+- `tools/check.js` also tests the star: picking, the centre button and the halves of a zoomed diamond. Its held-note-with-blips test sometimes fails on a busy machine (it did on the old app too); run it again before assuming a bug.

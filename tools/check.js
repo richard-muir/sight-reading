@@ -1,4 +1,5 @@
 // Quick local check of index.html in headless Chromium, with a fake microphone.
+// Pages: the Circle of Fifths home page, #sight-reading?keys=... and #scales?key=...
 // Usage: node tools/check.js [output-folder-for-screenshots]
 // Needs Playwright (pre-installed in Claude Code cloud sessions).
 const path = require('path');
@@ -31,7 +32,7 @@ async function run(name, contextOptions) {
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript(fakeMic);
-  await page.goto(page_url);
+  await page.goto(page_url + '#sight-reading');
 
   const problems = [];
   const notes = await page.locator('#staff .note-g').count();
@@ -88,8 +89,8 @@ async function run(name, contextOptions) {
   return { name, errors, problems, shot };
 }
 
-// The Scales and Arpeggios tab: the right number of notes, the microphone moves along,
-// and the tabs switch back and forth.
+// The Scales and Arpeggios page: the right number of notes, the microphone moves along,
+// and the link back to the star works.
 async function runScales(name, contextOptions) {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const context = await browser.newContext(contextOptions);
@@ -98,11 +99,10 @@ async function runScales(name, contextOptions) {
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript(fakeMic);
-  await page.goto(page_url);
+  await page.goto(page_url + '#scales');
   const problems = [];
   const count = () => page.locator('#staff .note-g').count();
 
-  await page.click('#tabScales');
   if (!(await page.isVisible('#scKey'))) problems.push('the Scales tab did not show the key dropdown');
   if (await page.isVisible('#level')) problems.push('the Scales tab still shows the Level dropdown');
   await page.selectOption('#scKey', 'C');
@@ -133,18 +133,69 @@ async function runScales(name, contextOptions) {
   const shot = path.join(outDir, `check-scales-${name}.png`);
   await page.screenshot({ path: shot, fullPage: true });
 
-  // the choice of tab is remembered, and switching back gives the sight-reading page
+  // a reload stays on the scales page, and the link goes back to the Circle of Fifths
   await page.reload();
-  if (!(await page.isVisible('#scKey'))) problems.push('the Scales tab was not remembered after a reload');
-  await page.click('#tabSight');
-  if (!(await page.isVisible('#level'))) problems.push('the Sight Reading tab did not come back');
-  if (await count() < 8) problems.push('the Sight Reading tab has no notes after switching back');
+  if (!(await page.isVisible('#scKey'))) problems.push('the Scales page did not survive a reload');
+  await page.click('#toStar');
+  await page.waitForTimeout(200);
+  if (!(await page.isVisible('#home .key'))) problems.push('"Back to the Circle of Fifths" did not show the star');
   await browser.close();
   return { name: 'scales ' + name, errors, problems, shot };
 }
 
+// The Circle of Fifths home page: picking keys, the centre button, and the two halves of a zoomed diamond.
+async function runStar(name, contextOptions) {
+  const browser = await chromium.launch();
+  const context = await browser.newContext(contextOptions);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(page_url);
+  const problems = [];
+  const keys = page.locator('#home .key');
+  if (await keys.count() !== 12) problems.push(`expected 12 diamonds, found ${await keys.count()}`);
+  if (await page.isVisible('#staff')) problems.push('the practice page shows on the home page');
+  const shot = path.join(outDir, `check-star-${name}.png`);
+  await page.screenshot({ path: shot });
+  // nothing picked: the centre button gives every key
+  await page.click('#hubcap', { force: true });
+  await page.waitForSelector('#starKeys');
+  if (!/All 12 keys/.test(await page.textContent('#starKeys'))) problems.push('with nothing picked, the centre button did not give all 12 keys');
+  await page.click('#toStar');
+  await page.waitForSelector('#home .key');
+  // pick C/Am (top) and F/Dm (last), then the centre button: only those two keys
+  await keys.nth(0).click({ force: true }); await keys.nth(11).click({ force: true });
+  await page.waitForTimeout(500);
+  const ops = await keys.evaluateAll(els => els.map(e => +(e.style.opacity || 1)));
+  if (!(ops[0] > .9 && ops[11] > .9 && ops[5] < .5)) problems.push(`picked diamonds should stay bright and others fade, got ${ops.map(o => o.toFixed(2)).join(' ')}`);
+  await page.click('#hubcap', { force: true });
+  await page.waitForSelector('#newBtn');
+  const seen = new Set();
+  for (let i = 0; i < 25; i++) { await page.click('#newBtn'); seen.add(await page.textContent('#thisKey')); }
+  const want = ['C major / A minor', 'F major / D minor'];
+  if ([...seen].some(k => !want.includes(k)) || seen.size !== 2) problems.push(`picking C and F gave the keys: ${[...seen].join(', ')}`);
+  // zoom in on G/Em (second click) and click the bottom half: E minor scales
+  await page.click('#toStar');
+  await page.waitForSelector('#home .key');
+  await keys.nth(1).click({ force: true }); await keys.nth(1).click({ force: true });
+  await page.waitForTimeout(1700);
+  const box = await page.locator('#home .key.on .half[data-half=min]').boundingBox();
+  if (!box) problems.push('no zoomed diamond after two clicks');
+  else {
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.4);
+    await page.waitForSelector('#scKey');
+    const k = await page.inputValue('#scKey');
+    if (k !== 'em') problems.push(`the bottom half of G/Em opened the scales page for "${k}"`);
+  }
+  await browser.close();
+  return { name: 'star ' + name, errors, problems, shot };
+}
+
 (async () => {
   const results = [
+    await runStar('desktop', { viewport: { width: 1280, height: 900 } }),
+    await runStar('phone', { ...devices['iPhone 13'] }),
     await run('desktop', { viewport: { width: 1280, height: 900 } }),
     await run('phone', { ...devices['iPhone 13'] }),
     await runScales('desktop', { viewport: { width: 1280, height: 900 } }),
