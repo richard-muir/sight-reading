@@ -38,7 +38,9 @@ All in `index.html`, which holds three pages, chosen by the part of the address 
 
 - **Home (no `#`)**: the Circle of Fifths, a brass 12-pointed star of diamonds (`<section id="home">`, its own `<style>` block scoped to `#home` and its own script at the end). Click a diamond once to pick it (the rest fade), again to zoom in on it; when zoomed, the top half opens that major's scales and the bottom half the relative minor's. The centre button opens sight-reading in the bright keys. Its typeface ("IM Fell English", SIL Open Font License) is embedded in the page as base64.
 - **`#sight-reading?keys=C,F`**: sight-reading in those keys only (one at random per exercise; `F#/Gb` means both spellings; no list means every key). Each diamond is a key signature, so it covers the major and its relative minor.
-- **`#scales?key=am`**: Scales and Arpeggios, starting in that key (ids as in `SCALE_KEYS`).
+- **`#scales?key=am`**: Scales and Arpeggios, starting in that key (ids as in `SCALE_KEYS`). There is no key dropdown: the key comes only from the star. Scale and Arpeggio are two linked buttons (`#btnScale`, `#btnArp`).
+
+Both practice pages are styled like panels of an old petrol-blue and brass instrument (CSS under `#app` at the end of the first `<style>` block). Each has a title panel (`.keyhead`) with the key signature drawn by `drawKeySig`.
 
 `route()` at the end of the app script reads the address and shows the right page. The practice pages are inside `<div id="app">`; the body has class `view-home` on the star. Old links to `#sight-reading` and `#scales` still work.
 
