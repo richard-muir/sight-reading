@@ -147,10 +147,11 @@
   box-shadow:2px 2px 0 rgba(43,26,16,.25);opacity:0;pointer-events:none;transition:opacity .3s}
 #home #zoomHint.show{opacity:1}
 @media (max-width:560px){#home #zoomHint{font-size:14px;padding:4px 10px;top:58px}}
-#home .key:focus-visible .edge{stroke:#2f6fb4;stroke-width:3}
-#home .edge{fill:none;stroke:#3b2a12;stroke-width:1.8;stroke-linejoin:round}
-#home .hi{fill:none;stroke:rgba(255,236,190,.35);stroke-width:.9;stroke-linejoin:round}
-#home .engr{fill:none;stroke:rgba(240,215,150,.35);stroke-width:.8;stroke-dasharray:1.5 2.2}
+#home .focusline{fill:none;stroke:none;pointer-events:none}
+#home .key:focus-visible .focusline,#home .centre:focus-visible .focusline{stroke:#2f6fb4;stroke-width:3}
+
+
+
 #home text{font-family:"Fell",Georgia,"Times New Roman",serif;text-anchor:middle;dominant-baseline:central;font-size:23px;font-weight:400;fill:#1a0f08;pointer-events:none;
   letter-spacing:.5px}
 /* pen-and-ink lines and watercolour washes */
@@ -158,13 +159,13 @@
 #home .ink.thin{stroke-width:.9}
 #home .ink.ghost{stroke-width:.8;opacity:.45}
 #home .hatch{stroke:var(--ink);stroke-width:.7;opacity:.42;stroke-linecap:round}
-#home .sunk{fill:none;stroke:#2e200b;stroke-width:1.1;stroke-linejoin:round}
+
 #home .centre{cursor:pointer;outline:none}
 #home .centre .shine{fill:#fffaf0;opacity:0;transition:opacity .2s}
 #home .centre:hover .shine{opacity:.25}
 #home .centre:active .press{transform:scale(.96)}
 #home .centre .press{transform-box:fill-box;transform-origin:center;transition:transform .08s}
-#home .centre:focus-visible .rimline{stroke:#2f6fb4;stroke-width:3}
+
 #home #back{position:absolute;top:12px;left:12px;font:inherit;font-family:"Fell",Georgia,serif;font-size:17px;padding:6px 14px;border:1.5px solid var(--ink);border-radius:8px;
   background:#f7f2e7;color:var(--ink);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .3s;box-shadow:2px 2px 0 rgba(43,26,16,.3)}
 #home #back.show{opacity:1;pointer-events:auto}
@@ -180,15 +181,15 @@
   <defs>
     <!-- pen lines: a slight hand-drawn wobble -->
     <filter id="ink" x="-5%" y="-5%" width="110%" height="110%">
-      <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="3" result="n"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="1" seed="3" result="n"/>
       <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
     </filter>
     <!-- watercolour: colour that wanders a little past the lines, with blotchy, uneven pigment -->
     <filter id="wash" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="3" seed="7" result="edge"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="7" result="edge"/>
       <feDisplacementMap in="SourceGraphic" in2="edge" scale="11" xChannelSelector="R" yChannelSelector="B" result="moved"/>
       <feGaussianBlur in="moved" stdDeviation=".7" result="soft"/>
-      <feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="4" seed="11" result="blot"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="2" seed="11" result="blot"/>
       <feColorMatrix in="blot" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.3 .15" result="mask"/>
       <feComposite in="soft" in2="mask" operator="in"/>
     </filter>
@@ -1351,8 +1352,11 @@ const rig=document.getElementById('rig'),mech=document.getElementById('mech'),hu
 const PT=(ang,rr)=>[C+rr*Math.sin(ang*Math.PI/180),C-rr*Math.cos(ang*Math.PI/180)];
 // ---- Drawing helpers: watercolour wash under a pen line ----
 const COL={copper:'#b8784a',copperLt:'#d29a6c',rust:'#a8643f',rustDk:'#94532f',steel:'#959da1',steelLt:'#c4cacc',steelDk:'#6c7377',cream:'#eee2c3'};
-const wash=(tag,a,parent,op=.85)=>el(tag,{...a,filter:'url(#wash)',opacity:op},parent);
-const ink=(tag,a,parent,cls='ink')=>el(tag,{...a,class:cls,filter:'url(#ink)'},parent);
+// Each part gets one layer of washes and one layer of pen lines on top. The filters go on the two layers
+// rather than on every shape, which keeps the animation smooth.
+function layers(parent){ if(!parent._w){ parent._w=el('g',{filter:'url(#wash)'},parent); parent._i=el('g',{filter:'url(#ink)'},parent); } return parent; }
+const wash=(tag,a,parent,op=.85)=>el(tag,{...a,opacity:op},layers(parent)._w);
+const ink=(tag,a,parent,cls='ink')=>el(tag,{...a,class:cls},layers(parent)._i);
 const circlePath=(x,y,r)=>`M${x-r},${y}a${r},${r} 0 1 0 ${2*r},0a${r},${r} 0 1 0 ${-2*r},0Z`;
 function gearPath(x,y,r,n,depth){
   let d='';const step=2*Math.PI/n;
@@ -1374,7 +1378,7 @@ function cog(x,y,r,n,{col=COL.steel,dark=COL.steelDk,holes=0,spokes=5,parent=mec
   wash('circle',{cx:x,cy:y,r:r*.2,fill:dark},g,.9);ink('circle',{cx:x,cy:y,r:r*.2},g);
   ink('circle',{cx:x,cy:y,r:r*.07},g,'ink thin');
   // a little shading on one side
-  for(let k=0;k<6;k++){const a=(110+k*9)*Math.PI/180;el('line',{class:'hatch',x1:x+r*.75*Math.sin(a),y1:y-r*.75*Math.cos(a),x2:x+r*.9*Math.sin(a),y2:y-r*.9*Math.cos(a)},g);}
+  for(let k=0;k<6;k++){const a=(110+k*9)*Math.PI/180;el('line',{class:'hatch',x1:x+r*.75*Math.sin(a),y1:y-r*.75*Math.cos(a),x2:x+r*.9*Math.sin(a),y2:y-r*.9*Math.cos(a)},layers(g)._i);}
   return g;
 }
 // a bicycle-style chain wrapped round two cogs (straight runs along the outside tangents)
@@ -1384,8 +1388,8 @@ function chain(x1,y1,r1,x2,y2,r2){
   const a1=base+phi,a2=base-phi;
   const [p1,p2,p3,p4]=[pt(x1,y1,r1,a1),pt(x2,y2,r2,a1),pt(x2,y2,r2,a2),pt(x1,y1,r1,a2)];
   const d=`M${p1}L${p2}A${r2},${r2} 0 0 0 ${p3}L${p4}A${r1},${r1} 0 1 0 ${p1}Z`;
-  el('path',{d,fill:'none',stroke:'#3b2a20','stroke-width':6.5,'stroke-dasharray':'5 2.2',filter:'url(#ink)'},mech);
-  el('path',{d,fill:'none',stroke:COL.steelLt,'stroke-width':3,'stroke-dasharray':'3 4.2','stroke-dashoffset':-1,filter:'url(#ink)'},mech);
+  el('path',{d,fill:'none',stroke:'#3b2a20','stroke-width':6.5,'stroke-dasharray':'5 2.2'},layers(mech)._i);
+  el('path',{d,fill:'none',stroke:COL.steelLt,'stroke-width':3,'stroke-dasharray':'3 4.2','stroke-dashoffset':-1},layers(mech)._i);
 }
 function pipeEdges(d,w){ // pen lines down both sides of a pipe: drawn as a thick dark line with the pipe colour inside
   const g=el('g',{filter:'url(#ink)'},mech);
@@ -1432,7 +1436,7 @@ const PP=(ang,rr)=>PT(ang,rr).map(v=>v.toFixed(1)).join(',');
   const g=el('g',{class:'press'},hubcap);
   const RB=46;
   wash('circle',{cx:C,cy:C,r:RB,fill:COL.steel},g,.95);                       // steel bezel
-  ink('circle',{cx:C,cy:C,r:RB,class:'ink rimline'},g);
+  ink('circle',{cx:C,cy:C,r:RB},g);
   for(let k=0;k<16;k++){const [x,y]=PT(k*22.5+11,RB-4.5);ink('circle',{cx:x,cy:y,r:1.5},g,'ink thin');}   // rivets
   wash('circle',{cx:C,cy:C,r:RB-9,fill:COL.cream},g,1);                       // the dial face
   ink('circle',{cx:C,cy:C,r:RB-9},g);
@@ -1441,8 +1445,9 @@ const PP=(ang,rr)=>PT(ang,rr).map(v=>v.toFixed(1)).join(',');
   // the quaver, inked onto the dial
   const note=`M${C+5.5},${C-17} L${C+5.5},${C+8.5} C${C+5.5},${C+14} ${C-2},${C+18} ${C-8},${C+16.5} C${C-13},${C+15} ${C-12.5},${C+9} ${C-6},${C+6.5} C${C-2.5},${C+5} ${C+.7},${C+5.5} ${C+2.5},${C+6.5} L${C+2.5},${C-17} Z
     M${C+5.5},${C-17} C${C+7},${C-10} ${C+16},${C-8} ${C+14},${C+3} C${C+13.5},${C-3} ${C+10},${C-6.5} ${C+5.5},${C-7} Z`;
-  el('path',{d:note,fill:'#1a0f08',filter:'url(#ink)',transform:`translate(${C*.12} ${C*.12}) scale(.88)`},g);
+  el('path',{d:note,fill:'#1a0f08',transform:`translate(${C*.12} ${C*.12}) scale(.88)`},g);
   el('circle',{class:'shine',cx:C,cy:C,r:RB},g);
+  el('circle',{class:'focusline',cx:C,cy:C,r:RB},g);
 }
 // The centre button opens the sight-reading page, using the keys that are bright right now.
 // Each point of the star counts as its major key and its relative minor (they share a key signature).
@@ -1483,15 +1488,16 @@ const items=keys.map(([maj,min],i)=>{
   // pen shading: hatching down one side of each face
   [[majF,'maj'],[minF,'min']].forEach(([F,h])=>{
     const cp=el('clipPath',{id:`cl${h}${i}`},art); el('polygon',{points:pstr(F)},cp);
-    const hg=el('g',{'clip-path':`url(#cl${h}${i})`,filter:'url(#ink)'},art);
+    const hg=el('g',{'clip-path':`url(#cl${h}${i})`},layers(art)._i);
     for(let y=-20;y<R+30;y+=5.5) el('line',{class:'hatch',x1:C+W*.35,y1:C-y,x2:C+W*1.2,y2:C-y-W*.6},hg);
   });
   el('polygon',{class:'glow',points:whole},art);
+  el('polygon',{class:'focusline',points:whole},g);
   // pen outlines (a second, fainter pass makes it look sketched)
   ink('polygon',{points:whole,class:'ink edge'},art);
   ink('polygon',{points:pstr(majF)},art,'ink thin');
   ink('polygon',{points:pstr(minF)},art,'ink thin');
-  el('polygon',{points:inset([tip,r,c,l],.985),class:'ink ghost',transform:'translate(1.2 .8)'},art);
+  el('polygon',{points:inset([tip,r,c,l],.985),class:'ink ghost',transform:'translate(1.2 .8)'},layers(art)._i);
   // rows of rivets along the border, like the riveted seams on the heart
   [[tip,r],[r,c],[c,l],[l,tip]].forEach(([p,q])=>{for(let t=.12;t<.95;t+=.16){
     const x=p[0]+(q[0]-p[0])*t,y=p[1]+(q[1]-p[1])*t,mx=C-x,my=(C-D)-y,m=Math.hypot(mx,my)||1;
@@ -1620,6 +1626,41 @@ document.getElementById('back').addEventListener('click',reset);
 svg.addEventListener('click',reset);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('view-home'))reset();});
 draw(cur);
+
+// ---- Speed: turn the watercolour artwork into ready-made pictures ----
+// The pen-and-watercolour effects are slow to redraw, and zooming would redraw them on every frame.
+// So once the page has loaded, each diamond, the machinery and the gauge are painted once into a
+// high-resolution picture that replaces the live drawing (it looks the same). If a browser can't do
+// this, the live drawing simply stays.
+const BAKE_CSS=`.ink{fill:none;stroke:#2b1a10;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.ink.thin{stroke-width:.9}.ink.ghost{stroke-width:.8;opacity:.45}.hatch{stroke:#2b1a10;stroke-width:.7;opacity:.42;stroke-linecap:round}
+.glow,.half,.shine,.focusline{display:none}`;
+const DEFS=svg.querySelector('defs').outerHTML;
+function bake(group,[x,y,w,h],scale,keep){
+  return new Promise(done=>{
+    const src=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${Math.round(w*scale)}" height="${Math.round(h*scale)}"><style>${BAKE_CSS}</style>${DEFS}${group.outerHTML}</svg>`;
+    const img=new Image();
+    img.onload=()=>{
+      try{
+        const cv=document.createElement('canvas');cv.width=Math.round(w*scale);cv.height=Math.round(h*scale);
+        cv.getContext('2d').drawImage(img,0,0);
+        const url=cv.toDataURL('image/png');
+        [...group.childNodes].forEach(n=>{ if(!keep(n)) n.remove(); });
+        group.insertBefore(el('image',{href:url,x,y,width:w,height:h}),group.firstChild);
+      }catch(e){}            // keep the live drawing
+      done();
+    };
+    img.onerror=()=>done();
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(src);
+  });
+}
+const keepUI=n=>n.classList&&(n.classList.contains('glow')||n.classList.contains('shine')||n.classList.contains('focusline'));
+setTimeout(()=>{
+  const m=14;
+  items.forEach(it=>{ const art=it.g.firstChild; bake(art,[C-W-m,C-R-m,2*W+2*m,R+2*m],5,keepUI); });
+  bake(mech,[-46,-46,812,812],2.6,()=>false);
+  const hub=hubcap.querySelector('.press'); bake(hub,[C-52,C-52,104,104],6,keepUI);
+},60);
 })();
 </script>
 </body>
