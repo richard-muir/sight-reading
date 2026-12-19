@@ -183,9 +183,9 @@
   #app kbd { background:linear-gradient(#e6cf95,#b8994f); color:#1f1508; border:1px solid #4d3b1a; border-bottom-width:2px; }
   /* the Scales page title panel */
   #app .keyhead { display:flex; align-items:center; gap:18px 26px; flex-wrap:wrap; margin-top:12px; }
-  #app .kh-sig { background:linear-gradient(#f7efda,#efe4c8); border-radius:6px; padding:4px 10px; line-height:0;
+  #app .kh-sig { flex:none; background:linear-gradient(#f7efda,#efe4c8); border-radius:6px; padding:4px 10px; line-height:0;
     box-shadow: inset 0 0 0 2px #8f7646, inset 0 0 0 3px #3d2e14, inset 0 3px 10px rgba(60,40,10,.35); }
-  #app #sigStaff { height:88px; width:auto; display:block; }
+  #app .kh-sig svg { height:88px; width:auto; display:block; }
   #app .kh-text { flex:1; min-width:180px; }
   #app .kh-text h2 { margin:0; font-family:"Fell",Georgia,serif; font-weight:400; font-size:46px; line-height:1.05; letter-spacing:1px; color:#e6cf92; text-shadow:0 2px 0 #000, 0 0 18px rgba(230,207,146,.25); }
   #app .kh-text p { margin:2px 0 0; font-family:"Fell",Georgia,serif; font-style:italic; font-size:18px; color:#a8a07f; }
@@ -194,11 +194,18 @@
   #app button.sq[aria-pressed="false"] { opacity:.45; filter:saturate(.5) brightness(.8); }
   #app button.sq[aria-pressed="true"] { background:linear-gradient(#fff0c2 0%,#e8c97f 50%,#bf9a52 100%); transform:translateY(2px);
     box-shadow: inset 0 1px 0 #fff8e0, 0 0 0 #3a2b12, 0 0 16px rgba(245,215,135,.6); }
+  #app .kh-text.sr { flex:0 1 auto; }
+  #app .kh-keys { flex:1; min-width:220px; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0; align-items:baseline; font-family:"Fell",Georgia,serif; }
+  #app .kh-keys dt { color:#a8a07f; font-style:italic; font-size:18px; }
+  #app .kh-keys dd { margin:0; color:#f0e4c4; font-size:20px; }
+  #app .kh-keys dd.this { color:#e6cf92; font-size:24px; text-shadow:0 1px 0 #000, 0 0 12px rgba(230,207,146,.25); }
   #app .gone { display:none !important; }
   @media (max-width: 760px) {
     #app .keyhead { gap:12px 16px; }
     #app .kh-text h2 { font-size:32px; }
-    #app #sigStaff { height:58px; }
+    #app .kh-sig svg { height:58px; }
+    #app .kh-keys { min-width:0; }
+    #app .kh-keys dt { font-size:15px; } #app .kh-keys dd { font-size:17px; } #app .kh-keys dd.this { font-size:20px; }
     #app .kh-text { min-width:0; }
     #app .kh-toggle { width:100%; }
     #app button.sq { flex:1; height:64px; width:auto; }
@@ -321,15 +328,19 @@
     </div>
   </div>
 
+  <!-- Sight Reading page: title, the keys picked on the star, and the key of this exercise -->
+  <div class="card keyhead sight-ctl">
+    <div class="kh-sig"><svg id="sigStaffSR" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div>
+    <div class="kh-text sr"><h2>Sight Reading</h2></div>
+    <dl class="kh-keys">
+      <dt>Keys used:</dt><dd id="starKeys"></dd>
+      <dt>Current key:</dt><dd id="thisKey" class="this"></dd>
+    </dl>
+  </div>
+
   <div class="card controls">
     <label class="sight-ctl">Level
       <select id="level"></select>
-    </label>
-    <label class="sight-ctl">Keys from the star
-      <span id="starKeys" class="starkeys"></span>
-    </label>
-    <label class="sight-ctl">This exercise
-      <span id="thisKey" class="starkeys this"></span>
     </label>
     <label class="scale-ctl" id="minorForm">Minor scale form
       <select id="scMinor">
@@ -601,6 +612,7 @@ function generate() {
   const pickId = STAR_KEYS[Math.floor(Math.random() * STAR_KEYS.length)];   // one of the star's keys, at random
   const key = KEYS.find(k => k.id === (level.forceKey || pickId));
   $('thisKey').textContent = key.label;
+  drawKeySig($('sigStaffSR'), key);
   const spelling = keySpelling(key);
   let pool = [];
   if (level.only) pool = level.only.slice();
@@ -691,9 +703,14 @@ function showKeyHead(key) {
   $('khName').textContent = key.name;
   $('khName').dataset.key = key.id;
   $('khSig').textContent = key.sharps ? `${key.sharps} sharp${key.sharps > 1 ? 's' : ''}` : key.flats ? `${key.flats} flat${key.flats > 1 ? 's' : ''}` : 'no sharps or flats';
-  const svg = $('sigStaff'); svg.innerHTML = '';
+  drawKeySig($('sigStaff'), key);
+}
+// A key signature on a little bass staff of its own (used by both page titles)
+function drawKeySig(svg, key) {
+  svg.innerHTML = '';
   const n = key.sharps + key.flats, w = 62 + n * 11 + 12;
   svg.setAttribute('viewBox', `0 0 ${w} 70`);
+  svg.style.aspectRatio = `${w} / 70`;   // keeps its width in step with its height
   const saveTop = TOP, saveBottom = BOTTOM;
   TOP = 15; BOTTOM = TOP + 4 * GAP;          // draw on a small staff of its own
   for (let i = 0; i < 5; i++) el('line', { x1:4, x2:w - 4, y1:TOP + i * GAP, y2:TOP + i * GAP, stroke:'#3a3027', 'stroke-width':1 }, svg);
