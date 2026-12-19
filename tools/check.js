@@ -103,23 +103,30 @@ async function runScales(name, contextOptions) {
   const problems = [];
   const count = () => page.locator('#staff .note-g').count();
 
-  if (!(await page.isVisible('#scKey'))) problems.push('the Scales tab did not show the key dropdown');
+  // the key comes from the star (the address), shown as a big title; Scale / Arpeggio are two linked buttons
+  const setKey = async k => { await page.evaluate(k => { location.hash = 'scales?key=' + k; }, k); await page.waitForSelector(`#khName[data-key="${k}"]`); };
+  const setType = async t => { await page.click(t === 'scale' ? '#btnScale' : '#btnArp'); };
+  if (!(await page.isVisible('#khName'))) problems.push('the Scales page did not show the key title');
+  if (await page.isVisible('#scKey')) problems.push('the Scales page still shows a key dropdown');
   if (await page.isVisible('#level')) problems.push('the Scales tab still shows the Level dropdown');
-  await page.selectOption('#scKey', 'C');
+  await setKey('C');
   await page.selectOption('#scOct', '2');
-  await page.selectOption('#scType', 'scale');
+  await setType('scale');
+  if (await page.isVisible('#scMinor')) problems.push('the minor scale form shows for a major key');
   if (await count() !== 29) problems.push(`a two-octave C major scale should have 29 notes, found ${await count()}`);
-  await page.selectOption('#scType', 'arpeggio');
+  await setType('arpeggio');
+  if (await page.getAttribute('#btnArp', 'aria-pressed') !== 'true' || await page.getAttribute('#btnScale', 'aria-pressed') !== 'false')
+    problems.push('pressing Arpeggio did not release Scale');
   if (await count() !== 13) problems.push(`a two-octave C major arpeggio should have 13 notes, found ${await count()}`);
   // every key draws without errors, in every form
-  const keys = await page.$$eval('#scKey option', os => os.map(o => o.value));
-  for (const k of keys) for (const t of ['scale', 'arpeggio']) {
-    await page.selectOption('#scKey', k); await page.selectOption('#scType', t);
-  }
+  const keys = ['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B','cm','c#m','dm','ebm','em','fm','f#m','gm','g#m','am','bbm','bm'];
+  for (const k of keys) for (const t of ['scale', 'arpeggio']) { await setKey(k); await setType(t); }
+  await setKey('am'); await setType('scale');
+  if (!(await page.isVisible('#scMinor'))) problems.push('the minor scale form does not show for A minor');
   if (keys.length !== 24) problems.push(`expected 24 keys, found ${keys.length}`);
 
-  await page.selectOption('#scKey', 'D');
-  await page.selectOption('#scType', 'scale');
+  await setKey('D');
+  await setType('scale');
   await page.click('#micBtn');
   await page.waitForTimeout(300);
   const setPitch = hz => page.evaluate(f => { window.__osc.frequency.value = f; }, hz);
@@ -135,7 +142,7 @@ async function runScales(name, contextOptions) {
 
   // a reload stays on the scales page, and the link goes back to the Circle of Fifths
   await page.reload();
-  if (!(await page.isVisible('#scKey'))) problems.push('the Scales page did not survive a reload');
+  if (!(await page.isVisible('#khName'))) problems.push('the Scales page did not survive a reload');
   await page.click('#toStar');
   await page.waitForTimeout(200);
   if (!(await page.isVisible('#home .key'))) problems.push('"Back to the Circle of Fifths" did not show the star');
@@ -184,8 +191,8 @@ async function runStar(name, contextOptions) {
   if (!box) problems.push('no zoomed diamond after two clicks');
   else {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.4);
-    await page.waitForSelector('#scKey');
-    const k = await page.inputValue('#scKey');
+    await page.waitForSelector('#khName');
+    const k = await page.getAttribute('#khName', 'data-key');
     if (k !== 'em') problems.push(`the bottom half of G/Em opened the scales page for "${k}"`);
   }
   await browser.close();

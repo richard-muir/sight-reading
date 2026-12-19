@@ -181,7 +181,27 @@
   #app .verdict.ok { color:var(--ok); } #app .verdict.bad { color:var(--accent); } #app .verdict.warn { color:var(--warn); }
   #app .help { color:#a8a07f; }
   #app kbd { background:linear-gradient(#e6cf95,#b8994f); color:#1f1508; border:1px solid #4d3b1a; border-bottom-width:2px; }
+  /* the Scales page title panel */
+  #app .keyhead { display:flex; align-items:center; gap:18px 26px; flex-wrap:wrap; margin-top:12px; }
+  #app .kh-sig { background:linear-gradient(#f7efda,#efe4c8); border-radius:6px; padding:4px 10px; line-height:0;
+    box-shadow: inset 0 0 0 2px #8f7646, inset 0 0 0 3px #3d2e14, inset 0 3px 10px rgba(60,40,10,.35); }
+  #app #sigStaff { height:88px; width:auto; display:block; }
+  #app .kh-text { flex:1; min-width:180px; }
+  #app .kh-text h2 { margin:0; font-family:"Fell",Georgia,serif; font-weight:400; font-size:46px; line-height:1.05; letter-spacing:1px; color:#e6cf92; text-shadow:0 2px 0 #000, 0 0 18px rgba(230,207,146,.25); }
+  #app .kh-text p { margin:2px 0 0; font-family:"Fell",Georgia,serif; font-style:italic; font-size:18px; color:#a8a07f; }
+  #app .kh-toggle { display:flex; gap:12px; }
+  #app button.sq { width:96px; height:96px; justify-content:center; font-size:19px; border-radius:8px; }
+  #app button.sq[aria-pressed="false"] { opacity:.45; filter:saturate(.5) brightness(.8); }
+  #app button.sq[aria-pressed="true"] { background:linear-gradient(#fff0c2 0%,#e8c97f 50%,#bf9a52 100%); transform:translateY(2px);
+    box-shadow: inset 0 1px 0 #fff8e0, 0 0 0 #3a2b12, 0 0 16px rgba(245,215,135,.6); }
+  #app .gone { display:none !important; }
   @media (max-width: 760px) {
+    #app .keyhead { gap:12px 16px; }
+    #app .kh-text h2 { font-size:32px; }
+    #app #sigStaff { height:58px; }
+    #app .kh-text { min-width:0; }
+    #app .kh-toggle { width:100%; }
+    #app button.sq { flex:1; height:64px; width:auto; }
     #app .card { padding:16px 16px; }
     #app .controls { padding:16px 16px; }
     #app header h1 { font-size:26px; }
@@ -291,6 +311,16 @@
 <p class="backlink"><a href="#" id="toStar">← Back to the Circle of Fifths</a></p>
 
 <div class="wrap" id="main">
+  <!-- Scales page: the key chosen on the star, its key signature, and the Scale / Arpeggio buttons -->
+  <div class="card keyhead scale-ctl">
+    <div class="kh-sig"><svg id="sigStaff" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div>
+    <div class="kh-text"><h2 id="khName"></h2><p id="khSig"></p></div>
+    <div class="kh-toggle" role="group" aria-label="Scale or arpeggio">
+      <button type="button" class="sq" id="btnScale" data-type="scale">Scale</button>
+      <button type="button" class="sq" id="btnArp" data-type="arpeggio">Arpeggio</button>
+    </div>
+  </div>
+
   <div class="card controls">
     <label class="sight-ctl">Level
       <select id="level"></select>
@@ -301,16 +331,7 @@
     <label class="sight-ctl">This exercise
       <span id="thisKey" class="starkeys this"></span>
     </label>
-    <label class="scale-ctl">Key
-      <select id="scKey"></select>
-    </label>
-    <label class="scale-ctl">Scale or arpeggio
-      <select id="scType">
-        <option value="scale">Scale</option>
-        <option value="arpeggio">Arpeggio</option>
-      </select>
-    </label>
-    <label class="scale-ctl">Minor scale form
+    <label class="scale-ctl" id="minorForm">Minor scale form
       <select id="scMinor">
         <option value="harmonic">Harmonic</option>
         <option value="melodic">Melodic</option>
@@ -661,7 +682,29 @@ function generateScale() {
   const sub = document.createElement('span'); sub.className = 'sub';
   sub.textContent = `· ${octs} octave${octs > 1 ? 's' : ''}, up and down · ${notes.length} notes${tooHigh}`;
   $('exTitle').append(sub);
+  showKeyHead(key);
   startLine(key, notes, clefs);
+}
+
+// The big title on the Scales page: the key's name and its key signature on a little bass staff
+function showKeyHead(key) {
+  $('khName').textContent = key.name;
+  $('khName').dataset.key = key.id;
+  $('khSig').textContent = key.sharps ? `${key.sharps} sharp${key.sharps > 1 ? 's' : ''}` : key.flats ? `${key.flats} flat${key.flats > 1 ? 's' : ''}` : 'no sharps or flats';
+  const svg = $('sigStaff'); svg.innerHTML = '';
+  const n = key.sharps + key.flats, w = 62 + n * 11 + 12;
+  svg.setAttribute('viewBox', `0 0 ${w} 70`);
+  const saveTop = TOP, saveBottom = BOTTOM;
+  TOP = 15; BOTTOM = TOP + 4 * GAP;          // draw on a small staff of its own
+  for (let i = 0; i < 5; i++) el('line', { x1:4, x2:w - 4, y1:TOP + i * GAP, y2:TOP + i * GAP, stroke:'#3a3027', 'stroke-width':1 }, svg);
+  drawClef(svg, 'bass', 12);
+  const accList = key.sharps ? CLEFS.bass.sharps.slice(0, key.sharps) : CLEFS.bass.flats.slice(0, key.flats);
+  accList.forEach((a, i) => {
+    const y = yForDia(diaFromStr(a), 'bass');
+    const t = el('text', { x:56 + i * 11, y: y + (key.sharps ? 5 : 3), 'font-size':key.sharps ? 19 : 21, 'font-family':'Georgia, "Times New Roman", serif', fill:'#2a2118', 'text-anchor':'middle' }, svg);
+    t.textContent = key.sharps ? '♯' : '♭';
+  });
+  TOP = saveTop; BOTTOM = saveBottom;
 }
 
 function startLine(key, notes, clefs) {
@@ -1272,15 +1315,7 @@ function fillSelects() {
   const lv = $('level');
   LEVELS.forEach(l => { const o = document.createElement('option'); o.value = l.id; o.textContent = l.name; lv.appendChild(o); });
   lv.value = settings.level;
-  const sk = $('scKey');
-  [['Major keys', false], ['Minor keys', true]].forEach(([label, minor]) => {
-    const grp = document.createElement('optgroup'); grp.label = label;
-    SCALE_KEYS.filter(k => k.minor === minor).forEach(k => { const o = document.createElement('option'); o.value = k.id; o.textContent = k.label; grp.appendChild(o); });
-    sk.appendChild(grp);
-  });
-  if (!SCALE_KEYS.some(k => k.id === settings.scKey)) settings.scKey = 'C';
-  sk.value = settings.scKey;
-  $('scType').value = settings.scType;
+  if (!SCALE_KEYS.some(k => k.id === settings.scKey)) settings.scKey = 'C';   // the key itself is chosen on the star
   $('scMinor').value = settings.scMinor;
   $('scOct').value = String(settings.scOct);
   $('length').value = String(settings.length);
@@ -1300,7 +1335,11 @@ function syncKeyEnabled() {
   const level = LEVELS.find(l => l.id === settings.level);
   // the minor scale form only matters for minor scales; 3 octaves only where it fits
   const sk = SCALE_KEYS.find(k => k.id === settings.scKey) || SCALE_KEYS[0];
-  $('scMinor').disabled = !sk.minor || settings.scType !== 'scale';
+  // the minor scale form only shows for minor keys (arpeggios don't use it, so it is greyed out for them)
+  $('minorForm').classList.toggle('gone', !sk.minor);
+  $('scMinor').disabled = settings.scType !== 'scale';
+  // Scale / Arpeggio work like a pair of linked buttons: pressing one releases the other
+  ['btnScale', 'btnArp'].forEach(id => $(id).setAttribute('aria-pressed', String($(id).dataset.type === settings.scType)));
   $('scOct').querySelector('option[value="3"]').disabled = octavesFit(sk, 3) < 3;
 }
 function bind(id, prop, parse, regen) {
@@ -1313,8 +1352,11 @@ function bind(id, prop, parse, regen) {
   });
 }
 bind('level', 'level', String, true);
-bind('scKey', 'scKey', String, true);
-bind('scType', 'scType', String, true);
+['btnScale', 'btnArp'].forEach(id => $(id).addEventListener('click', () => {
+  const t = $(id).dataset.type;
+  if (settings.scType === t) return;        // already pressed
+  settings.scType = t; saveSettings(); syncKeyEnabled(); generate();
+}));
 bind('scMinor', 'scMinor', String, true);
 bind('scOct', 'scOct', Number, true);
 bind('length', 'length', Number, true);
@@ -1340,7 +1382,7 @@ bind('testMode', 'testMode', Boolean, false);
 // ---------- Tabs: Sight Reading / Scales and Arpeggios ----------
 const TAGLINES = {
   sight: 'Read the note, find it on the fingerboard, play it, and let the microphone check you.',
-  scales: 'Pick a key, then play the scale or arpeggio up and down, one note at a time, while the microphone checks you.',
+  scales: 'Play the scale or arpeggio up and down, one note at a time, while the microphone checks you.',
 };
 function setTab(tab, regen = true) {
   if (tab !== 'scales') tab = 'sight';
@@ -1387,7 +1429,7 @@ function route() {
   stopPlayAll(); stopMic();
   if (page === 'scales') {
     const k = q.get('key');
-    if (k && SCALE_KEYS.some(x => x.id === k)) { settings.scKey = k; $('scKey').value = k; syncKeyEnabled(); }
+    if (k && SCALE_KEYS.some(x => x.id === k)) { settings.scKey = k; syncKeyEnabled(); }
     document.body.classList.remove('view-home');
     setTab('scales');
   } else if (page === 'sight-reading') {
