@@ -61,14 +61,13 @@
   @media (max-width: 760px) {
     .lower { grid-template-columns: 1fr; }
     .mini-tuner { display: block; }
-    .info-card .tuner { display: none; }
+    .pitch-card .tuner { display: none; }
     .wrap { padding: 0 10px 24px; }
     header { padding: 14px 14px 2px; }
     header p { font-size: 13px; }
     .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px 12px; }
     .controls select, .controls input[type=number] { width: 100%; }
     .controls label.check { padding-bottom: 0; font-size: 13px; }
-    .controls #newBtn { grid-column: 1 / -1; justify-content: center; }
     .transport { gap: 6px; }
     .transport button { padding: 6px 9px; font-size: 14px; }
     .transport .spacer { display: none; }
@@ -76,7 +75,7 @@
     #micBtn { order: 10; width: 100%; justify-content: center; }
   }
   #board { display: block; width: 100%; height: auto; max-height: 80vh; cursor: crosshair; user-select: none; }
-  .board-card h3, .info-card h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+  .board-card h3, .info-card h3, .pitch-card h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
   .bignote { font-size: 64px; font-weight: 700; line-height: 1; margin: 6px 0 2px; font-family: Georgia, "Times New Roman", serif; }
   .bignote.hidden { color: #d6cab7; }
   .facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 10px 0 4px; }
@@ -149,6 +148,28 @@
   body.view-home #tourBox, body.view-home #tourLines { display:none; }
   @media (max-width: 760px) { #tourBox { max-width:230px; font-size:16px; } }
   @media (max-width: 760px) { #helpBtn { top:12px; right:10px; width:72px; height:46px; font-size:27px; } }
+  /* the Settings Button: the Help Button's twin, just to its left, on the Exercise Pages only */
+  #settingsBtn { position:absolute; top:16px; right:120px; z-index:50; width:84px; height:52px; padding:0; display:flex; align-items:center; justify-content:center; color:#2a1c0c;
+    border:1px solid #4d3b1a; border-radius:8px; cursor:pointer; background:linear-gradient(#e6cf95 0%,#c2a35f 50%,#9c7d45 100%);
+    box-shadow: inset 0 1px 0 rgba(255,246,215,.7), 0 2px 0 #3a2b12, 0 3px 6px rgba(0,0,0,.45); transition:transform .05s, box-shadow .05s; }
+  #settingsBtn svg { filter:drop-shadow(0 1px 0 rgba(255,244,210,.5)); }
+  #settingsBtn:hover { background:linear-gradient(#f0dca5 0%,#cdae6b 50%,#a6864c 100%); }
+  #settingsBtn:active { transform:translateY(2px); }
+  #settingsBtn[aria-expanded="true"] { background:linear-gradient(#fff0c2 0%,#e8c97f 50%,#bf9a52 100%); transform:translateY(2px);
+    box-shadow: inset 0 1px 0 #fff8e0, 0 0 0 #3a2b12, 0 0 16px rgba(245,215,135,.6); }
+  #settingsBtn:focus-visible { outline:3px solid #69a7ff; outline-offset:2px; }
+  body.view-home #settingsBtn { display:none; }
+  @media (max-width: 760px) { #settingsBtn { top:12px; right:92px; width:72px; height:46px; } #settingsBtn svg { width:26px; height:26px; } }
+  /* the Settings pop-up: the brass control panel over a darkened page */
+  #app .pop { position:fixed; inset:0; z-index:45; display:flex; justify-content:center; align-items:flex-start; padding:84px 16px 16px; background:rgba(2,12,14,.55); overflow:auto; }
+  #app .pop[hidden] { display:none; }
+  #app .pop .controls { margin:0; width:100%; max-width:640px; }
+  #app .pop-head { flex-basis:100%; display:flex; align-items:center; justify-content:space-between; grid-column:1 / -1; }
+  #app .pop-head h3 { margin:0; font-family:"Fell",Georgia,serif; font-weight:400; font-size:22px; letter-spacing:.12em; color:#2a1c0c; text-shadow:0 1px 0 rgba(255,244,210,.55); }
+  #app #settingsClose { width:38px; height:34px; padding:0; justify-content:center; font-size:18px; }
+  /* the Names button: bright brass when on, darker when off */
+  #app #namesBtn[aria-pressed="false"] { filter:brightness(.62) saturate(.75); }
+  @media (max-width: 760px) { #app .pop { padding-top:68px; } }
   /* on a phone, the star menu's Help Button is a little smaller and square (the Exercise Pages keep theirs as above) */
   @media (max-width: 760px) { body.view-home #helpBtn { width:42px; height:42px; font-size:24px; } }
   /* ---------- Petrol blue and brass: each area is a panel of an old instrument ---------- */
@@ -201,7 +222,7 @@
   #app .ex-title .sub { color:#a8a07f; font-size:15px; }
   #app .score { color:#cdbb8e; font-family:"Fell",Georgia,serif; font-size:15px; }
   /* panel headings as small engraved brass name plates */
-  #app .board-card h3, #app .info-card h3 { display:inline-block; margin:0 0 10px; padding:3px 12px 2px; color:#2a1c0c; font-family:"Fell",Georgia,serif; font-weight:400; font-size:14px; letter-spacing:.14em;
+  #app .board-card h3, #app .info-card h3, #app .pitch-card h3 { display:inline-block; margin:0 0 10px; padding:3px 12px 2px; color:#2a1c0c; font-family:"Fell",Georgia,serif; font-weight:400; font-size:14px; letter-spacing:.14em;
     background:linear-gradient(#e3ca8e,#b8994f); border:1px solid #4d3b1a; border-radius:3px; box-shadow: inset 0 1px 0 rgba(255,246,215,.6), 0 2px 3px rgba(0,0,0,.45); text-shadow:0 1px 0 rgba(255,244,210,.5); }
   /* the readouts */
   #app .bignote { color:#e6cf92; font-family:"Fell",Georgia,serif; font-weight:400; text-shadow:0 2px 0 #000, 0 0 16px rgba(230,207,146,.2); }
@@ -209,6 +230,16 @@
   #app .facts dt { color:#a8a07f; }
   #app .facts dd { color:#f0e4c4; }
   #app .tuner, #app .mini-tuner { border-top:1px solid rgba(200,171,108,.35); }
+  /* the Pitch meter panel, directly under the staff: what it hears on the left, the meter on the right */
+  #app .pitch-card { margin-top:16px; }
+  #app .pitch-card .tuner, #app .pitch-card .mini-tuner { margin-top:0; padding-top:0; border-top:0; }
+  #app .pitch-card .tuner { display:grid; grid-template-columns:minmax(220px,1fr) 2fr; grid-template-areas:"heard meter" "verdict scale" "verdict level"; gap:0 24px; align-items:start; }
+  #app .pitch-card .heard { grid-area:heard; align-self:center; }
+  #app .pitch-card .meter { grid-area:meter; }
+  #app .pitch-card .meter-scale { grid-area:scale; }
+  #app .pitch-card .level { grid-area:level; }
+  #app .pitch-card .verdict { grid-area:verdict; }
+  @media (max-width: 760px) { #app .pitch-card .tuner { display:none; } }
   #app .heard .val, #app .mini-tuner .mt-note { color:#e6cf92; font-family:"Fell",Georgia,serif; }
   #app .heard .sub, #app .mini-tuner .mt-sub, #app .meter-scale { color:#a8a07f; }
   #app .meter { border:2px solid #8f7646; box-shadow: inset 0 2px 6px rgba(0,0,0,.35), 0 0 0 1px #3d2e14; }
@@ -321,6 +352,8 @@
 <body class="view-home">
 <!-- The Help Button: on every screen, top right. It switches the Help Boxes on and off (body class "help-on"),
      and stays the way you left it as you move between screens (and next visit). -->
+<!-- The Settings Button (Exercise Pages only): opens the control panel as a pop-up -->
+<button type="button" id="settingsBtn" aria-haspopup="dialog" aria-expanded="false" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M19.84,9.59 L22.79,9.88 L22.79,14.12 L19.84,14.41 L19.25,15.84 L21.13,18.13 L18.13,21.13 L15.84,19.25 L14.41,19.84 L14.12,22.79 L9.88,22.79 L9.59,19.84 L8.16,19.25 L5.87,21.13 L2.87,18.13 L4.75,15.84 L4.16,14.41 L1.21,14.12 L1.21,9.88 L4.16,9.59 L4.75,8.16 L2.87,5.87 L5.87,2.87 L8.16,4.75 L9.59,4.16 L9.88,1.21 L14.12,1.21 L14.41,4.16 L15.84,4.75 L18.13,2.87 L21.13,5.87 L19.25,8.16 Z M12,8.4 A3.6,3.6 0 1,0 12,15.6 A3.6,3.6 0 1,0 12,8.4 Z"/></svg></button>
 <button type="button" id="helpBtn" aria-pressed="false" title="Help: show or hide explanations" aria-label="Help">?</button>
 <section id="home">
 <header><h1>Sight Reading Star: Cello</h1></header>
@@ -404,7 +437,9 @@
     </dl>
   </div>
 
-  <div class="card controls">
+  <div id="settingsPop" class="pop" hidden>
+  <div class="card controls" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="pop-head"><h3 id="settingsTitle">Settings</h3><button type="button" id="settingsClose" title="Close settings (Esc)" aria-label="Close settings">✕</button></div>
     <label class="sight-ctl">Level
       <select id="level"></select>
     </label>
@@ -448,7 +483,8 @@
       <input id="a4" type="number" min="400" max="460" value="440">
     </label>
     <label class="check"><input id="testMode" type="checkbox"> Hide hints until played</label>
-    <button id="newBtn" class="primary" title="New exercise (Enter)">New exercise</button>
+    <button id="namesBtn" title="Show or hide the note names under the staff (N)" aria-pressed="true">Names: on</button>
+  </div>
   </div>
 
   <div class="card">
@@ -460,11 +496,24 @@
       <button id="playAllBtn" title="Play the whole line (P)">▶▶ Play all</button>
       <button id="nextBtn" title="Next note (→)">Next ▶</button>
       <button id="revealBtn" title="Reveal (R)">Reveal</button>
-      <button id="namesBtn" title="Show or hide the note names under the staff (N)" aria-pressed="true">Names: on</button>
+      <button id="newBtn" class="primary" title="New exercise (Enter)">New exercise</button>
       <span class="spacer"></span>
       <span class="score" id="score"></span>
       <button id="micBtn" title="Listen with the microphone (M)">🎤 Start listening</button>
     </div>
+    <div class="banner" id="banner"></div>
+  </div>
+
+  <!-- the pitch meter: the full one on a wide screen, the compact one on a phone -->
+  <div class="card pitch-card">
+    <h3>Pitch meter</h3>
+      <div class="tuner">
+        <div class="heard"><span class="val" id="heardNote">–</span><span class="sub" id="heardSub">Microphone off</span></div>
+        <div class="meter"><div class="mid"></div><div class="needle" id="needle"></div></div>
+        <div class="meter-scale"><span>−50¢ flat</span><span>in tune</span><span>sharp +50¢</span></div>
+        <div class="level"><div id="levelBar"></div></div>
+        <div class="verdict" id="verdict">Press “Start listening”, then play the highlighted note. Hold it steady for a moment.</div>
+      </div>
     <div class="mini-tuner" aria-live="polite">
       <div class="row">
         <span class="mt-note" id="mtNote">–</span>
@@ -473,7 +522,6 @@
       </div>
       <div class="verdict" id="mtVerdict">Tap “Start listening”, then play the highlighted note.</div>
     </div>
-    <div class="banner" id="banner"></div>
   </div>
 
   <div class="lower">
@@ -490,14 +538,6 @@
         <dt>Position</dt><dd id="fPos">–</dd>
         <dt>Frequency</dt><dd id="fFreq">–</dd>
       </dl>
-      <div class="tuner">
-        <h3>What I hear</h3>
-        <div class="heard"><span class="val" id="heardNote">–</span><span class="sub" id="heardSub">Microphone off</span></div>
-        <div class="meter"><div class="mid"></div><div class="needle" id="needle"></div></div>
-        <div class="meter-scale"><span>−50¢ flat</span><span>in tune</span><span>sharp +50¢</span></div>
-        <div class="level"><div id="levelBar"></div></div>
-        <div class="verdict" id="verdict">Press “Start listening”, then play the highlighted note. Hold it steady for a moment.</div>
-      </div>
       <div class="help">
         <kbd>Space</kbd> play note · <kbd>←</kbd>/<kbd>→</kbd> move · <kbd>P</kbd> play all · <kbd>R</kbd> reveal · <kbd>N</kbd> note names on/off · <kbd>M</kbd> microphone · <kbd>Enter</kbd> <span id="enterHelp">new exercise</span>.
         Click a note on the staff to jump to it, or click the fingerboard to hear any spot.
@@ -1450,7 +1490,6 @@ bind('a4', 'a4', v => Math.max(400, Math.min(460, Number(v) || 440)), false);
 function syncNamesBtn() {
   const b = $('namesBtn');
   b.textContent = settings.showNames ? 'Names: on' : 'Names: off';
-  b.classList.toggle('on', settings.showNames);
   b.setAttribute('aria-pressed', String(settings.showNames));
 }
 function toggleNames() {
@@ -1460,6 +1499,17 @@ function toggleNames() {
   render();
 }
 $('namesBtn').addEventListener('click', toggleNames);
+// the Settings pop-up: the gear opens it; the ✕, Esc, or a tap outside the panel closes it
+function openSettings(open) {
+  $('settingsPop').hidden = !open;
+  $('settingsBtn').setAttribute('aria-expanded', String(open));
+  if (open) $('settingsClose').focus();
+}
+$('settingsBtn').addEventListener('click', () => openSettings($('settingsPop').hidden));
+$('settingsClose').addEventListener('click', () => { openSettings(false); $('settingsBtn').focus(); });
+$('settingsPop').addEventListener('click', e => { if (e.target === e.currentTarget) openSettings(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('settingsPop').hidden) openSettings(false); });
+addEventListener('hashchange', () => openSettings(false));
 bind('testMode', 'testMode', Boolean, false);
 
 // ---------- Tabs: Sight Reading / Scales and Arpeggios ----------
@@ -1924,7 +1974,7 @@ draw(cur);
   const vis = el => el && el.offsetParent !== null && el.getClientRects().length > 0;
   // The first box differs between the two pages; the other five are the same. Each: [what it points at, what it says]
   const SHARED = [
-    ['.controls', 'Make your selections here'],
+    [() => document.getElementById('settingsBtn'), 'Change your settings here'],
     ['.staff-scroll', 'The app will listen to you play, and let you know when you get it right'],
     [() => [...document.querySelectorAll('#app .meter')].find(vis), 'Check here to see if you’re sharp or flat'],
     ['#board', 'And check your finger positioning here'],

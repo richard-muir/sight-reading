@@ -42,7 +42,16 @@ async function run(name, contextOptions) {
   const nameCount = () => page.locator('#staff .note-g text').count();
   const namesBefore = await nameCount();
   if (namesBefore < notes) problems.push(`expected a name under each note, found ${namesBefore}`);
+  // the Names button lives in the Settings pop-up, which the gear opens and the ✕ closes
+  if (await page.isVisible('#namesBtn')) problems.push('the Settings pop-up should start closed');
+  await page.click('#settingsBtn');
+  if (!(await page.isVisible('#level'))) problems.push('the Settings button did not open the control panel');
   await page.click('#namesBtn');
+  if (await page.getAttribute('#namesBtn', 'aria-pressed') !== 'false') problems.push('the Names button did not switch off');
+  await page.click('#settingsClose');
+  if (await page.isVisible('#level')) problems.push('the ✕ did not close the Settings pop-up');
+  if (!(await page.isVisible('#newBtn'))) problems.push('the New exercise button should sit with the staff, not in Settings');
+  if (!/Pitch meter/i.test(await page.textContent('.pitch-card h3'))) problems.push('the Pitch meter panel is missing its label');
   if (await nameCount() !== 0) problems.push('note names still showing after pressing Names');
   if ((await page.textContent('#bigNote')).trim() !== '?') problems.push('the Current note box still names the note with names off');
   await page.reload();
@@ -108,11 +117,14 @@ async function runScales(name, contextOptions) {
   const setType = async t => { await page.click(t === 'scale' ? '#btnScale' : '#btnArp'); };
   if (!(await page.isVisible('#khName'))) problems.push('the Scales page did not show the key title');
   if (await page.isVisible('#scKey')) problems.push('the Scales page still shows a key dropdown');
-  if (await page.isVisible('#level')) problems.push('the Scales tab still shows the Level dropdown');
   await setKey('C');
+  await page.click('#settingsBtn');
+  if (await page.isVisible('#level')) problems.push('the Scales tab still shows the Level dropdown');
   await page.selectOption('#scOct', '2');
-  await setType('scale');
   if (await page.isVisible('#scMinor')) problems.push('the minor scale form shows for a major key');
+  await page.keyboard.press('Escape');
+  if (await page.isVisible('#scOct')) problems.push('Esc did not close the Settings pop-up');
+  await setType('scale');
   if (await count() !== 29) problems.push(`a two-octave C major scale should have 29 notes, found ${await count()}`);
   await setType('arpeggio');
   if (await page.getAttribute('#btnArp', 'aria-pressed') !== 'true' || await page.getAttribute('#btnScale', 'aria-pressed') !== 'false')
@@ -122,7 +134,10 @@ async function runScales(name, contextOptions) {
   const keys = ['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B','cm','c#m','dm','ebm','em','fm','f#m','gm','g#m','am','bbm','bm'];
   for (const k of keys) for (const t of ['scale', 'arpeggio']) { await setKey(k); await setType(t); }
   await setKey('am'); await setType('scale');
-  if (!(await page.isVisible('#scMinor'))) problems.push('the minor scale form does not show for A minor');
+  await page.click('#settingsBtn');
+  const minorShown = await page.isVisible('#scMinor');
+  await page.click('#settingsClose');
+  if (!minorShown) problems.push('the minor scale form does not show for A minor');
   if (keys.length !== 24) problems.push(`expected 24 keys, found ${keys.length}`);
 
   await setKey('D');
@@ -202,10 +217,10 @@ async function runStar(name, contextOptions) {
   await page.waitForTimeout(300);
   if (!/Tap the one you want/.test(await page.textContent('#tourText')) || !(await page.isVisible('#tourBox'))) problems.push('the first Scales Help Box did not appear');
   await page.click('#tourNext');
-  if (!/Make your selections/.test(await page.textContent('#tourText'))) problems.push('Next did not move to the second Help Box');
+  if (!/Change your settings here/.test(await page.textContent('#tourText'))) problems.push('Next did not move to the second Help Box');
   await page.click('#toStar'); await page.waitForSelector('#home .key');
   if (await page.getAttribute('#helpBtn', 'aria-pressed') !== 'true' || !(await page.isVisible('#helpBtn'))) problems.push('the Help Button did not stay on when going back to the star');
-  // the star's Help Boxes: three to start with, a third once a key is picked
+  // the star's Help Boxes: three to start with, a fourth once a key is picked
   await page.waitForTimeout(400);
   const shown = () => page.locator('#home .helpbox.show').count();
   if (await shown() !== 3) problems.push(`with help on, the star should show 3 Help Boxes, found ${await shown()}`);
