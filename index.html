@@ -281,7 +281,7 @@
   <defs>
     <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#f6e6b4"/><stop offset=".35" stop-color="#d9bb74"/><stop offset=".6" stop-color="#f0daa0"/><stop offset="1" stop-color="#c39f58"/></linearGradient>
-    <radialGradient id="sigFace" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#f3e2b4"/><stop offset=".7" stop-color="#ddc48a"/><stop offset="1" stop-color="#c3a666"/></radialGradient>
+    <linearGradient id="sigFace" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a88b52"/><stop offset=".55" stop-color="#8d7140"/><stop offset="1" stop-color="#9c7f49"/></linearGradient>
     <linearGradient id="faceMaj" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#b7995d"/><stop offset=".55" stop-color="#9c7e47"/><stop offset="1" stop-color="#ad8f54"/></linearGradient>
     <linearGradient id="faceMin" x1="1" y1="0" x2="0" y2="1">
@@ -1563,9 +1563,13 @@ const SHARP_STEPS=[6,3,7,4,1,5,2], FLAT_STEPS=[2,5,1,4,0,3,-1];
 function medallion(g,i){
   const cy=C-D, ink='#1a1206';
   const m=el('g',{class:'sig',y:cy},g);           // stays upright, like the names
-  el('circle',{cx:C,cy,r:SIG_R,fill:'url(#frame)',stroke:'#2a1d0b','stroke-width':1.3},m);      // bright rim
-  el('circle',{cx:C,cy,r:SIG_R-4,fill:'none',stroke:'#2a1d0b','stroke-width':.8},m);
-  el('circle',{cx:C,cy,r:SIG_R-5,fill:'url(#sigFace)',stroke:'rgba(255,236,190,.5)','stroke-width':.6},m); // pale face
+  // a slim rim in the same bright metal as the diamond's border, around a face whose shade is halfway
+  // between the two halves, sunk in and aged the same way, so the diamond reads as one piece
+  el('circle',{cx:C,cy,r:SIG_R,fill:'url(#frame)',filter:'url(#aged)'},m);
+  el('circle',{cx:C,cy,r:SIG_R-3.6,fill:'url(#sigFace)',filter:'url(#aged)'},m);
+  el('circle',{cx:C,cy,r:SIG_R-3.6,class:'sunk'},m);
+  el('circle',{cx:C,cy,r:SIG_R-4.4,fill:'none',stroke:'rgba(255,236,190,.22)','stroke-width':.7},m);
+  el('circle',{cx:C,cy,r:SIG_R,fill:'none',stroke:'#3b2a12','stroke-width':1.4},m);
   const [sh,fl]=SIGS[i], n=sh+fl, u=5.3;          // u = the gap between staff lines
   const widthU=2.5+.5+n*.7, x0=C-widthU*u/2, top=cy-2*u;
   for(let k=0;k<5;k++){const y=top+k*u,half=Math.sqrt((SIG_R-7)**2-(y-cy)**2);
