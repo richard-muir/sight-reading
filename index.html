@@ -141,6 +141,8 @@
     box-shadow: inset 0 1px 0 rgba(255,246,215,.7), 0 2px 0 #3a2b12, 0 3px 5px rgba(0,0,0,.35); }
   #tourNext:active { transform:translateY(2px); box-shadow: inset 0 1px 0 rgba(255,246,215,.5); }
   #tourNext span { color:#5a4a2c; font-style:italic; }
+  #tourNext.ok span { color:#2a1c0c; font-style:normal; font-size:16px; }
+  #tourNext.ok svg { display:none; }
   #tourLines { position:absolute; left:0; top:0; z-index:39; pointer-events:none; overflow:visible; }
   #tourLines path { fill:none; stroke:#f3e3b3; stroke-width:2.4; stroke-linecap:round; }
   #tourLines path.under { stroke:#1a1206; stroke-width:5; opacity:.75; }
@@ -1991,7 +1993,11 @@ draw(cur);
     if (step < 0) { box.classList.remove('show'); return; }
     const t = target(); if (!t) { box.classList.remove('show'); return; }
     text.textContent = STEPS[page][step][1];
-    document.getElementById('tourCount').textContent = `${step + 1} of ${STEPS[page].length}`;
+    // the last box's button says "OK!" (no arrow) and switches Help off
+    const last = step === STEPS[page].length - 1;
+    document.getElementById('tourCount').textContent = last ? 'OK!' : `${step + 1} of ${STEPS[page].length}`;
+    document.getElementById('tourNext').classList.toggle('ok', last);
+    document.getElementById('tourNext').setAttribute('aria-label', last ? 'OK, switch Help off' : 'Next');
     box.classList.add('show');
     if (scroll) {                                   // bring the feature (and room for the box) into view
       const r = t.getBoundingClientRect();
@@ -2030,8 +2036,8 @@ draw(cur);
     if (now !== page) { page = now; step = now ? 0 : -1; setTimeout(() => place(true), 60); }
   }
   document.getElementById('tourNext').addEventListener('click', () => {
-    step++; if (step >= STEPS[page].length) step = -1;   // after the last one the boxes go away (press ? twice to see them again)
-    place(true);
+    if (step === STEPS[page].length - 1) { document.getElementById('helpBtn').click(); box.classList.remove('show'); lines.innerHTML = ''; return; }   // "OK!": switch Help off
+    step++; place(true);
   });
   new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   addEventListener('resize', () => page && place(false));
