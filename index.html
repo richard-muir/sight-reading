@@ -254,10 +254,11 @@
 #home .edge{fill:none;stroke:#3b2a12;stroke-width:1.8;stroke-linejoin:round}
 #home .hi{fill:none;stroke:rgba(255,236,190,.35);stroke-width:.9;stroke-linejoin:round}
 #home .engr{fill:none;stroke:rgba(240,215,150,.35);stroke-width:.8;stroke-dasharray:1.5 2.2}
-#home text{font-family:"Fell",Georgia,"Times New Roman",serif;text-anchor:middle;dominant-baseline:central;font-size:23px;font-weight:400;fill:#0b0804;pointer-events:none;
+#home text{font-family:"Fell",Georgia,"Times New Roman",serif;text-anchor:middle;dominant-baseline:central;font-size:18px;font-weight:400;fill:#0b0804;pointer-events:none;
   letter-spacing:.5px;
   /* cut-in look: black letters with a faint glint along their bottom edge */
   filter:drop-shadow(0 1px 0 rgba(255,236,190,.45))}
+#home .sig .acc{font-size:12.5px;letter-spacing:0;filter:none}
 #home .sunk{fill:none;stroke:#2e200b;stroke-width:1.1;stroke-linejoin:round}
 #home .centre{cursor:pointer;outline:none}
 #home .centre .shine{fill:#fff3d0;opacity:0;transition:opacity .2s}
@@ -280,6 +281,7 @@
   <defs>
     <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#f6e6b4"/><stop offset=".35" stop-color="#d9bb74"/><stop offset=".6" stop-color="#f0daa0"/><stop offset="1" stop-color="#c39f58"/></linearGradient>
+    <radialGradient id="sigFace" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#f3e2b4"/><stop offset=".7" stop-color="#ddc48a"/><stop offset="1" stop-color="#c3a666"/></radialGradient>
     <linearGradient id="faceMaj" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#b7995d"/><stop offset=".55" stop-color="#9c7e47"/><stop offset="1" stop-color="#ad8f54"/></linearGradient>
     <linearGradient id="faceMin" x1="1" y1="0" x2="0" y2="1">
@@ -1481,7 +1483,7 @@ const label=(g,txt,along)=>{
   const t=el('text',{x:C,y:C-along},g);
   const parts=txt.includes('/')?txt.split('/'):[txt];
   if(parts.length===1){t.textContent=txt;return t;}
-  t.setAttribute('font-size','19'); // the two-name keys use slightly smaller writing so both lines fit
+  t.setAttribute('font-size','14.5'); // the two-name keys use slightly smaller writing so both lines fit
   parts.forEach((s,i)=>{const sp=el('tspan',{x:C,dy:i?'1.1em':'-0.55em'},t);sp.textContent=s; /* the two names sit one above the other */});
   return t;
 };
@@ -1550,6 +1552,37 @@ const inset=(pts,f)=>{const cx=pts.reduce((s,p)=>s+p[0],0)/pts.length,cy=pts.red
   return pts.map(([x,y])=>`${(cx+(x-cx)*f).toFixed(1)},${(cy+(y-cy)*f).toFixed(1)}`).join(' ');};
 const Q=(along,perp)=>[C+perp,C-along];
 const FRAME=5.5;
+// ---- The key-signature circle in the middle of each diamond ----
+const SIG_R=31;                                  // its outer size
+const LAB_MAJ=D+SIG_R+(R-D-SIG_R)*.34;           // the major name: between the circle and the outer point
+const LAB_MIN=(D-SIG_R)-(D-SIG_R-46)*.42;        // the minor name: between the circle and the centre button
+// sharps or flats for each point of the star, in the order the diamonds go round (F♯/G♭ shows the six sharps)
+const SIGS=[[0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[0,5],[0,4],[0,3],[0,2],[0,1]];
+// where each sharp and flat sits on the bass staff, counted in lines-and-spaces up from the bottom line (G)
+const SHARP_STEPS=[6,3,7,4,1,5,2], FLAT_STEPS=[2,5,1,4,0,3,-1];
+function medallion(g,i){
+  const cy=C-D, ink='#1a1206';
+  const m=el('g',{class:'sig',y:cy},g);           // stays upright, like the names
+  el('circle',{cx:C,cy,r:SIG_R,fill:'url(#frame)',stroke:'#2a1d0b','stroke-width':1.3},m);      // bright rim
+  el('circle',{cx:C,cy,r:SIG_R-4,fill:'none',stroke:'#2a1d0b','stroke-width':.8},m);
+  el('circle',{cx:C,cy,r:SIG_R-5,fill:'url(#sigFace)',stroke:'rgba(255,236,190,.5)','stroke-width':.6},m); // pale face
+  const [sh,fl]=SIGS[i], n=sh+fl, u=5.3;          // u = the gap between staff lines
+  const widthU=2.5+.5+n*.7, x0=C-widthU*u/2, top=cy-2*u;
+  for(let k=0;k<5;k++){const y=top+k*u,half=Math.sqrt((SIG_R-7)**2-(y-cy)**2);
+    el('line',{x1:C-half,x2:C+half,y1:y,y2:y,stroke:ink,'stroke-width':.6},m);}
+  // the bass clef, drawn the same way as on the practice pages
+  const cg=el('g',{transform:`translate(${x0+.3*u},${top}) scale(${u})`,fill:'none',stroke:ink,'stroke-linecap':'round'},m);
+  el('circle',{cx:.15,cy:1,r:.33,fill:ink,stroke:'none'},cg);
+  el('path',{d:'M0.0,1.0 C-0.05,0.15 0.85,-0.2 1.3,0.15 C1.95,0.7 1.7,2.3 -0.1,3.5','stroke-width':.24},cg);
+  el('circle',{cx:2.15,cy:.5,r:.16,fill:ink,stroke:'none'},cg);
+  el('circle',{cx:2.15,cy:1.5,r:.16,fill:ink,stroke:'none'},cg);
+  const steps=sh?SHARP_STEPS.slice(0,sh):FLAT_STEPS.slice(0,fl);
+  steps.forEach((st,k)=>{
+    const t=el('text',{class:'acc',x:x0+(3.0+.35+k*.7)*u,y:top+4*u-st*u/2+(sh?0:-1.3)},m);
+    t.textContent=sh?'♯':'♭';
+  });
+  return m;
+}
 // the centre of each half: the spot with the most room around it
 const _side=Math.hypot(D,W),MID_MAJ=(2*W*R+2*_side*D)/(2*W+2*_side),MID_MIN=(2*_side*D)/(2*W+2*_side);
 const dist=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
@@ -1585,11 +1618,18 @@ const items=keys.map(([maj,min],i)=>{
   // rivets at the corners
   [[R-16,0],[D,-W+7],[D,W-7]].forEach(([al,pp])=>{const [x,y]=Q(al,pp);el('circle',{cx:x,cy:y,r:3.4,fill:'url(#rivet)',stroke:'#2a1d0b','stroke-width':.6},art);});
   // the two halves, as buttons for the zoomed-in view (top = major, bottom = minor)
-  [['maj',`${P(R,0)} ${P(D,W)} ${P(D,-W)}`,`${maj} major`],['min',`${P(0,0)} ${P(D,-W)} ${P(D,W)}`,`${min.replace('m',' minor').replace('/',' or ')}`]].forEach(([h,pts,name])=>{
-    const hp=el('polygon',{class:'half','data-half':h,points:pts},g);
+  // the circle in the middle, with the key signature on a little bass staff (it is not a button)
+  const sigG=medallion(g,i);
+  // the two halves, as buttons for the zoomed-in view (top = major, bottom = minor), each with the circle cut out
+  // (the circle's centre sits on the line between the halves, so each half has a half-circle bite taken out)
+  const y0=C-D, a=`${SIG_R},${SIG_R} 0 0 0`;
+  const majD=`M${P(R,0)}L${P(D,W)}L${C+SIG_R},${y0}A${a} ${C-SIG_R},${y0}L${P(D,-W)}Z`;
+  const minD=`M${P(0,0)}L${P(D,-W)}L${C-SIG_R},${y0}A${a} ${C+SIG_R},${y0}L${P(D,W)}Z`;
+  [['maj',majD,`${maj} major`],['min',minD,`${min.replace('m',' minor').replace('/',' or ')}`]].forEach(([h,d,name])=>{
+    const hp=el('path',{class:'half','data-half':h,d},g);
     el('title',{},hp).textContent=`Scales and arpeggios: ${name}`;
   });
-  const labs=[label(g,maj,MID_MAJ),label(g,min,MID_MIN+(min.includes('/')?8:0))];
+  const labs=[label(g,maj,LAB_MAJ-(maj.includes('/')?3:0)),label(g,min,LAB_MIN),sigG];
   return {g,wrap,deg,labs};
 });
 // ---- what happens when you click ----
