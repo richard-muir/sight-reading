@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cello Sight-Reader</title>
+<title>Sight Reading Star: Cello</title>
 <style>
   :root {
     --bg: #f5efe4;
@@ -124,8 +124,14 @@
   body:not(.view-home) { background:#061c22 radial-gradient(ellipse at 50% 0%, #134551 0%, #0b2f37 45%, #061c22 100%) fixed; color:#e8dcc0; }
   #app header h1 { font-family:"Fell",Georgia,serif; font-weight:400; font-size:32px; letter-spacing:1.5px; color:#d8bd7e; text-shadow:0 1px 0 #000, 0 0 12px rgba(200,171,108,.25); }
   #app header p { color:#a8a07f; font-family:"Fell",Georgia,serif; font-style:italic; font-size:16px; }
-  #app .backlink a { color:#d8bd7e; font-family:"Fell",Georgia,serif; font-size:16px; }
-  #app .backlink a:hover { color:#f1dca3; }
+  /* the back button: a chevron and a little star, on a brass push-button */
+  #app header.exhead { align-items:center; flex-wrap:nowrap; padding:16px 24px 4px; }
+  #app .starbtn { flex:none; display:inline-flex; align-items:center; justify-content:center; width:84px; height:52px; border-radius:8px; color:#2a1c0c; text-decoration:none;
+    border:1px solid #4d3b1a; background:linear-gradient(#e6cf95 0%,#c2a35f 50%,#9c7d45 100%);
+    box-shadow: inset 0 1px 0 rgba(255,246,215,.7), 0 2px 0 #3a2b12, 0 3px 6px rgba(0,0,0,.45); transition:transform .05s, box-shadow .05s; }
+  #app .starbtn:hover { background:linear-gradient(#f0dca5 0%,#cdae6b 50%,#a6864c 100%); }
+  #app .starbtn:active { transform:translateY(2px); box-shadow: inset 0 1px 0 rgba(255,246,215,.5), 0 1px 2px rgba(0,0,0,.4); }
+  #app .starbtn:focus-visible { outline:3px solid #69a7ff; outline-offset:2px; }
   /* a panel: dark petrol metal with faint brushed lines, a brass frame and a rivet in each corner */
   #app .card { position:relative; color:#e8dcc0; border:1px solid #03100f; border-radius:10px; padding:20px 24px;
     background: repeating-linear-gradient(90deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px), linear-gradient(160deg,#17505c 0%,#0e3a44 45%,#092c34 100%);
@@ -201,6 +207,9 @@
   #app .kh-keys dd.this { color:#e6cf92; font-size:24px; text-shadow:0 1px 0 #000, 0 0 12px rgba(230,207,146,.25); }
   #app .gone { display:none !important; }
   @media (max-width: 760px) {
+    #app header.exhead { padding:12px 10px 2px; gap:12px; }
+    #app .starbtn { width:72px; height:46px; }
+    #app header.exhead p { font-size:14px; }
     #app .keyhead { gap:12px 16px; }
     #app .kh-text h2 { font-size:32px; }
     #app .kh-sig svg { height:58px; }
@@ -224,10 +233,9 @@
 #home{margin:0;height:100vh;height:100dvh;color:var(--brass);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;
   background:radial-gradient(ellipse at 50% 45%,#14505d 0%,var(--petrol) 45%,var(--petrol-deep) 100%)}
 #home header{display:block;text-align:center;padding:16px 18px 4px}
-#home h1{margin:0;font-size:34px;letter-spacing:2px;font-family:"Fell",Georgia,"Times New Roman",serif;font-weight:400;color:#d9bf85;text-shadow:0 1px 0 #000,0 0 12px rgba(217,191,133,.25)}
+#home h1{margin:0;font-size:40px;letter-spacing:2px;font-family:"Fell",Georgia,"Times New Roman",serif;font-weight:400;color:#d9bf85;text-shadow:0 1px 0 #000,0 0 12px rgba(217,191,133,.25)}
 #home p.sub{margin:2px 0 0;color:#8fb0b3;font-style:italic;font-family:"Fell",Georgia,serif;font-size:17px}
-#home .stage{flex:1;min-height:0;position:relative;margin:10px 18px 18px;border-radius:14px;overflow:hidden;
-  background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.04),rgba(0,0,0,.25) 80%);box-shadow:inset 0 0 60px rgba(0,0,0,.45),0 0 0 1px rgba(200,171,108,.18)}
+#home .stage{flex:1;min-height:0;position:relative;margin:6px 10px 10px;overflow:hidden}   /* no frame: the star sits on the page itself */
 #home svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #home .key{cursor:pointer;outline:none}
 #home .key .glow{fill:#fff3d0;opacity:0;transition:opacity .2s}
@@ -240,6 +248,7 @@
 #home #zoomHint{position:absolute;top:62px;left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 40px);box-sizing:border-box;padding:6px 14px;border-radius:8px;background:rgba(4,22,27,.78);border:1px solid rgba(200,171,108,.35);text-align:center;font-family:"Fell",Georgia,serif;font-size:17px;color:#e8d197;
   text-shadow:0 1px 2px #000;opacity:0;pointer-events:none;transition:opacity .3s}
 #home #zoomHint.show{opacity:1}
+@media (max-width:560px){#home h1{font-size:28px;letter-spacing:1px}}
 @media (max-width:560px){#home #zoomHint{font-size:14px;padding:4px 10px;top:58px}}
 #home .key:focus-visible .edge{stroke:#9fe3e0;stroke-width:2.6}
 #home .edge{fill:none;stroke:#3b2a12;stroke-width:1.8;stroke-linejoin:round}
@@ -265,7 +274,7 @@
 </head>
 <body class="view-home">
 <section id="home">
-<header><h1>Circle of Fifths</h1><p class="sub">Click diamonds to choose keys · click one again to zoom in · click the centre to practise sight-reading</p></header>
+<header><h1>Sight Reading Star: Cello</h1></header>
 <div class="stage">
 <svg id="svg" viewBox="0 0 720 720" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Circle of Fifths: 12 diamonds, one per key">
   <defs>
@@ -311,11 +320,10 @@
 </div>
 </section>
 <div id="app">
-<header>
-  <h1>Cello Sight-Reader</h1>
+<header class="exhead">
+  <a href="#" id="toStar" class="starbtn" title="Back to the star menu" aria-label="Back to the star menu"><svg viewBox="2 0 62 36" width="70" height="41" aria-hidden="true"><path d="M17 7 L7 18 L17 29" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="46" cy="18" r="16" fill="none" stroke="currentColor" stroke-width="1.6"/><polygon points="46.00,5.50 47.67,11.75 52.25,7.17 50.58,13.42 56.83,11.75 52.25,16.33 58.50,18.00 52.25,19.67 56.83,24.25 50.58,22.58 52.25,28.83 47.67,24.25 46.00,30.50 44.33,24.25 39.75,28.83 41.42,22.58 35.17,24.25 39.75,19.67 33.50,18.00 39.75,16.33 35.17,11.75 41.42,13.42 39.75,7.17 44.33,11.75" fill="currentColor" fill-opacity=".85"/><g stroke="#e3c98c" stroke-width=".6" opacity=".7"><line x1="46" y1="18" x2="46.00" y2="5.50"/><line x1="46" y1="18" x2="52.25" y2="7.17"/><line x1="46" y1="18" x2="56.83" y2="11.75"/><line x1="46" y1="18" x2="58.50" y2="18.00"/><line x1="46" y1="18" x2="56.83" y2="24.25"/><line x1="46" y1="18" x2="52.25" y2="28.83"/><line x1="46" y1="18" x2="46.00" y2="30.50"/><line x1="46" y1="18" x2="39.75" y2="28.83"/><line x1="46" y1="18" x2="35.17" y2="24.25"/><line x1="46" y1="18" x2="33.50" y2="18.00"/><line x1="46" y1="18" x2="35.17" y2="11.75"/><line x1="46" y1="18" x2="39.75" y2="7.17"/></g><circle cx="46" cy="18" r="3.2" fill="#e3c98c" stroke="currentColor" stroke-width="1.2"/></svg></a>
   <p id="tagline">Read the note, find it on the fingerboard, play it, and let the microphone check you.</p>
 </header>
-<p class="backlink"><a href="#" id="toStar">← Back to the Circle of Fifths</a></p>
 
 <div class="wrap" id="main">
   <!-- Scales page: the key chosen on the star, its key signature, and the Scale / Arpeggio buttons -->

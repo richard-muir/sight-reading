@@ -36,7 +36,7 @@ The site isn't in production, so pushing straight to `main` is fine: no pull req
 
 All in `index.html`, which holds three pages, chosen by the part of the address after `#`:
 
-- **Home (no `#`)**: the Circle of Fifths, a brass 12-pointed star of diamonds (`<section id="home">`, its own `<style>` block scoped to `#home` and its own script at the end). Click a diamond once to pick it (the rest fade), again to zoom in on it; when zoomed, the top half opens that major's scales and the bottom half the relative minor's. The centre button opens sight-reading in the bright keys. Its typeface ("IM Fell English", SIL Open Font License) is embedded in the page as base64.
+- **Home (no `#`)**: the menu, titled "Sight Reading Star: Cello" (Emily calls the other two the Exercise Pages; they have a chevron-and-star back button, `#toStar`), a Circle of Fifths as a brass 12-pointed star of diamonds (`<section id="home">`, its own `<style>` block scoped to `#home` and its own script at the end). Click a diamond once to pick it (the rest fade), again to zoom in on it; when zoomed, the top half opens that major's scales and the bottom half the relative minor's. The centre button opens sight-reading in the bright keys. Its typeface ("IM Fell English", SIL Open Font License) is embedded in the page as base64.
 - **`#sight-reading?keys=C,F`**: sight-reading in those keys only (one at random per exercise; `F#/Gb` means both spellings; no list means every key). Each diamond is a key signature, so it covers the major and its relative minor.
 - **`#scales?key=am`**: Scales and Arpeggios, starting in that key (ids as in `SCALE_KEYS`). There is no key dropdown: the key comes only from the star. Scale and Arpeggio are two linked buttons (`#btnScale`, `#btnArp`).
 
