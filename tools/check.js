@@ -198,6 +198,11 @@ async function runStar(name, contextOptions) {
   // the Help Button stays switched on as you move between screens, until switched off
   await page.click('#helpBtn');
   if (await page.getAttribute('#helpBtn', 'aria-pressed') !== 'true') problems.push('the Help Button did not switch on');
+  // on the Scales page, the Help Boxes start with the Scale / Arpeggio buttons and step on with Next
+  await page.waitForTimeout(300);
+  if (!/Tap the one you want/.test(await page.textContent('#tourText')) || !(await page.isVisible('#tourBox'))) problems.push('the first Scales Help Box did not appear');
+  await page.click('#tourNext');
+  if (!/Make your selections/.test(await page.textContent('#tourText'))) problems.push('Next did not move to the second Help Box');
   await page.click('#toStar'); await page.waitForSelector('#home .key');
   if (await page.getAttribute('#helpBtn', 'aria-pressed') !== 'true' || !(await page.isVisible('#helpBtn'))) problems.push('the Help Button did not stay on when going back to the star');
   // the star's Help Boxes: two to start with, a third once a key is picked

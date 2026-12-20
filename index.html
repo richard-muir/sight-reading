@@ -131,6 +131,23 @@
   #helpBtn[aria-pressed="true"] { background:linear-gradient(#fff0c2 0%,#e8c97f 50%,#bf9a52 100%); transform:translateY(2px);
     box-shadow: inset 0 1px 0 #fff8e0, 0 0 0 #3a2b12, 0 0 16px rgba(245,215,135,.6); }
   #helpBtn:focus-visible { outline:3px solid #69a7ff; outline-offset:2px; }
+  /* Help Boxes on the Exercise Pages */
+  #tourBox { position:absolute; z-index:40; display:none; box-sizing:border-box; max-width:260px; padding:10px 12px 10px 14px; border-radius:7px;
+    background:linear-gradient(#f8efd8,#ecdcb6); border:2px solid #b69a5c; box-shadow:0 0 0 1px #3d2e14, 0 4px 14px rgba(0,0,0,.6);
+    font-family:"Fell",Georgia,serif; font-size:17px; line-height:1.3; color:#1f1508; }
+  #tourBox.show { display:block; }
+  #tourBox p { margin:0 0 8px; }
+  #tourNext { display:flex; margin-left:auto; align-items:center; gap:8px; padding:4px 10px; font-family:"Fell",Georgia,serif; font-size:14px; color:#2a1c0c; cursor:pointer;
+    border:1px solid #4d3b1a; border-radius:6px; background:linear-gradient(#e6cf95 0%,#c2a35f 50%,#9c7d45 100%);
+    box-shadow: inset 0 1px 0 rgba(255,246,215,.7), 0 2px 0 #3a2b12, 0 3px 5px rgba(0,0,0,.35); }
+  #tourNext:active { transform:translateY(2px); box-shadow: inset 0 1px 0 rgba(255,246,215,.5); }
+  #tourNext span { color:#5a4a2c; font-style:italic; }
+  #tourLines { position:absolute; left:0; top:0; z-index:39; pointer-events:none; overflow:visible; }
+  #tourLines path { fill:none; stroke:#f3e3b3; stroke-width:2.4; stroke-linecap:round; }
+  #tourLines path.under { stroke:#1a1206; stroke-width:5; opacity:.75; }
+  #tourLines polygon { fill:#f3e3b3; stroke:#1a1206; stroke-width:1.2; }
+  body.view-home #tourBox, body.view-home #tourLines { display:none; }
+  @media (max-width: 760px) { #tourBox { max-width:230px; font-size:16px; } }
   @media (max-width: 760px) { #helpBtn { top:12px; right:10px; width:72px; height:46px; font-size:27px; } }
   /* ---------- Petrol blue and brass: each area is a panel of an old instrument ---------- */
   body:not(.view-home) { background:#061c22 radial-gradient(ellipse at 50% 0%, #134551 0%, #0b2f37 45%, #061c22 100%) fixed; color:#e8dcc0; }
@@ -225,7 +242,7 @@
     #app .keyhead { gap:12px 16px; }
     #app .kh-text h2 { font-size:32px; }
     #app .kh-sig svg { height:58px; }
-    #app .kh-keys { min-width:0; }
+    #app .kh-keys { min-width:0; flex-basis:100%; }
     #app .kh-keys dt { font-size:15px; } #app .kh-keys dd { font-size:17px; } #app .kh-keys dd.this { font-size:20px; }
     #app .kh-text { min-width:0; }
     #app .kh-toggle { width:100%; }
@@ -1856,6 +1873,83 @@ function layoutHelp(){
 new MutationObserver(layoutHelp).observe(document.body,{attributes:true,attributeFilter:['class']});
 addEventListener('resize',layoutHelp);
 draw(cur);
+})();
+</script>
+<!-- Help Boxes for the Exercise Pages: one at a time, each with an arrow and a Next button -->
+<svg id="tourLines" aria-hidden="true"></svg>
+<div id="tourBox" role="dialog" aria-live="polite"><p id="tourText"></p>
+  <button type="button" id="tourNext" aria-label="Next"><span id="tourCount"></span><svg viewBox="0 0 12 20" width="11" height="18" aria-hidden="true"><path d="M2 2 L10 10 L2 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</div>
+<script>
+// ---------- Help Boxes on the Exercise Pages: a short tour, one feature at a time ----------
+(() => {
+  const box = document.getElementById('tourBox'), text = document.getElementById('tourText'), lines = document.getElementById('tourLines');
+  const NS = 'http://www.w3.org/2000/svg';
+  const vis = el => el && el.offsetParent !== null && el.getClientRects().length > 0;
+  // The first box differs between the two pages; the other five are the same. Each: [what it points at, what it says]
+  const SHARED = [
+    ['.controls', 'Make your selections here'],
+    ['.staff-scroll', 'The app will listen to you play, and let you know when you get it right'],
+    [() => [...document.querySelectorAll('#app .meter')].find(vis), 'Check here to see if you’re sharp or flat'],
+    ['#board', 'And check your finger positioning here'],
+    ['#micBtn', 'Tap when you’re ready to play!'],
+  ];
+  const STEPS = {
+    scales: [['.kh-toggle', 'Tap the one you want to practice'], ...SHARED],
+    sight:  [['#starKeys', 'Here are the keys you’re working on', 'textEnd'], ...SHARED],   // points at the end of the first line of the list
+  };
+  let page = null, step = -1;
+  const target = () => { const t = STEPS[page][step][0]; return typeof t === 'function' ? t() : document.querySelector('#app ' + t); };
+  function place(scroll) {
+    lines.innerHTML = '';
+    if (step < 0) { box.classList.remove('show'); return; }
+    const t = target(); if (!t) { box.classList.remove('show'); return; }
+    text.textContent = STEPS[page][step][1];
+    document.getElementById('tourCount').textContent = `${step + 1} of ${STEPS[page].length}`;
+    box.classList.add('show');
+    if (scroll) {                                   // bring the feature (and room for the box) into view
+      const r = t.getBoundingClientRect();
+      scrollTo({ top: Math.max(0, scrollY + r.top + r.height / 2 - innerHeight / 2), behavior: 'instant' });
+    }
+    const r = t.getBoundingClientRect(), sx = scrollX, sy = scrollY, bw = box.offsetWidth, bh = box.offsetHeight, gap = 46;
+    // below the feature if there is room on screen, otherwise above it; level with its middle, kept on screen
+    const below = r.bottom + gap + bh < innerHeight - 8 || r.top - gap - bh < 8;
+    let top = below ? r.bottom + gap : r.top - gap - bh;
+    if (r.height > innerHeight * .6) top = r.top + Math.min(r.height * .3, innerHeight * .3);   // very tall (the fingerboard): beside it
+    // 'textEnd': aim at the end of the text's first line, from below and to the right, clear of the line beneath
+    let aim = null;
+    if (STEPS[page][step][2] === 'textEnd') { const rg = document.createRange(); rg.selectNodeContents(t); const f = rg.getClientRects()[0]; if (f) aim = [f.right + 6, f.top + f.height / 2]; }
+    let left = aim ? aim[0] - bw * .8 : r.left + r.width / 2 - bw / 2;
+    if (r.height > innerHeight * .6) left = r.right + 30 + bw < innerWidth ? r.right + 30 : r.left + 16;
+    left = Math.max(8, Math.min(innerWidth - bw - 8, left));
+    box.style.left = (left + sx) + 'px'; box.style.top = (top + sy) + 'px';
+    // the arrow: from the box's nearest edge to the nearest edge of the feature
+    const bx = left + bw / 2, by = top + bh / 2;
+    let tx = Math.max(r.left + 6, Math.min(r.right - 6, bx)), ty = Math.max(r.top + 4, Math.min(r.bottom - 4, by));
+    if (aim) [tx, ty] = [aim[0] + 4, aim[1]];
+    const k = Math.min(Math.abs((bw / 2 + 4) / ((tx - bx) || 1e-6)), Math.abs((bh / 2 + 4) / ((ty - by) || 1e-6)));
+    const x1 = bx + (tx - bx) * k, y1 = by + (ty - by) * k;
+    const L = Math.hypot(tx - x1, ty - y1) || 1, ux = (tx - x1) / L, uy = (ty - y1) / L, ex = tx - ux * 6, ey = ty - uy * 6;
+    const mx = (x1 + ex) / 2 + (ey - y1) * .15, my = (y1 + ey) / 2 - (ex - x1) * .15;
+    lines.setAttribute('width', document.documentElement.scrollWidth); lines.setAttribute('height', document.documentElement.scrollHeight);
+    const d = `M${x1 + sx},${y1 + sy}Q${mx + sx},${my + sy} ${ex + sx},${ey + sy}`;
+    const mk = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); lines.appendChild(e); return e; };
+    mk('path', { d, class: 'under' }); mk('path', { d });
+    const ax = ex - mx, ay = ey - my, al = Math.hypot(ax, ay) || 1, vx = ax / al, vy = ay / al, hx = ex + vx * 5 + sx, hy = ey + vy * 5 + sy;
+    mk('polygon', { points: `${hx},${hy} ${hx - vx * 13 - vy * 6.5},${hy - vy * 13 + vx * 6.5} ${hx - vx * 13 + vy * 6.5},${hy - vy * 13 - vx * 6.5}` });
+  }
+  function sync() {
+    const b = document.body.classList;
+    const now = b.contains('help-on') && !b.contains('view-home') ? (b.contains('mode-scales') ? 'scales' : 'sight') : null;
+    if (now !== page) { page = now; step = now ? 0 : -1; setTimeout(() => place(true), 60); }
+  }
+  document.getElementById('tourNext').addEventListener('click', () => {
+    step++; if (step >= STEPS[page].length) step = -1;   // after the last one the boxes go away (press ? twice to see them again)
+    place(true);
+  });
+  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', () => page && place(false));
+  sync();
 })();
 </script>
 <script>
