@@ -277,16 +277,12 @@
 #home .half{fill:#fff3d0;opacity:0;pointer-events:none;transition:opacity .2s}
 #home .key.on .half{pointer-events:auto;cursor:pointer}
 #home .key.on .half:hover{opacity:.2}
-#home #zoomHint{position:absolute;top:62px;left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 40px);box-sizing:border-box;padding:6px 14px;border-radius:8px;background:rgba(4,22,27,.78);border:1px solid rgba(200,171,108,.35);text-align:center;font-family:"Fell",Georgia,serif;font-size:17px;color:#e8d197;
-  text-shadow:0 1px 2px #000;opacity:0;pointer-events:none;transition:opacity .3s}
-#home #zoomHint.show{opacity:1}
 /* Help Boxes: small ivory cards with a brass edge, and pale arrows pointing at the star */
 #home #starHelp{position:absolute;inset:0;pointer-events:none;z-index:5}
 #home #helpLines{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #home #helpLines > path{fill:none;stroke:#f3e3b3;stroke-width:2;stroke-linecap:round;filter:drop-shadow(0 1px 1px rgba(0,0,0,.7))}
 #home #helpLines path.link{stroke-dasharray:none;stroke-width:2}
 #home #helpLines circle,#home #helpLines .head{fill:#f3e3b3;filter:drop-shadow(0 1px 1px rgba(0,0,0,.7))}
-body.help-on #home #zoomHint{display:none}   /* the Help Box says it instead */
 #home .helpbox{position:absolute;display:none;box-sizing:border-box;max-width:230px;padding:9px 13px;border-radius:7px;
   background:linear-gradient(#f8efd8,#ecdcb6);border:2px solid #b69a5c;box-shadow:0 0 0 1px #3d2e14,0 4px 12px rgba(0,0,0,.55);
   font-family:"Fell",Georgia,serif;font-size:16px;line-height:1.3;color:#1f1508}
@@ -299,7 +295,6 @@ body.help-on #home #zoomHint{display:none}   /* the Help Box says it instead */
 #home .helpbox.dim{filter:brightness(.66) saturate(.85)}
 @media (max-width:560px){#home .helpbox{max-width:180px;font-size:14px;padding:7px 10px}#home .helpbox b{font-size:13px}}
 @media (max-width:560px){#home h1{font-size:28px;letter-spacing:1px}}
-@media (max-width:560px){#home #zoomHint{font-size:14px;padding:4px 10px;top:58px}}
 #home .key:focus-visible .edge{stroke:#9fe3e0;stroke-width:2.6}
 #home .edge{fill:none;stroke:#3b2a12;stroke-width:1.8;stroke-linejoin:round}
 #home .hi{fill:none;stroke:rgba(255,236,190,.35);stroke-width:.9;stroke-linejoin:round}
@@ -371,7 +366,6 @@ body.help-on #home #zoomHint{display:none}   /* the Help Box says it instead */
 </svg>
 <button id="back" type="button">← Back to the circle</button>
 <div class="hint" id="hint" hidden></div>
-<div id="zoomHint"></div>
 <!-- Help Boxes for the star (shown while the Help Button is on); they never block clicks on the star -->
 <div id="starHelp" aria-live="polite">
   <svg id="helpLines" aria-hidden="true"><defs><marker id="helpArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#f3e3b3"/></marker></defs></svg>
@@ -1763,14 +1757,13 @@ function tween(from,to,ms,done){
 function zoomIn(i){
   zoomIdx=i; setTargets();                  // all the others fade
   lifted.appendChild(items[i].wrap);        // draw it above the centre button while it is lifted out
+  // the zoomed-in Help Box names this diamond's two keys
+  document.getElementById('hb4').innerHTML=`<b>PRACTICE SCALES AND ARPEGGIOS.</b> Now select your key. Tap the top for ${SCALE_NAMES[i][0]}, the bottom for ${SCALE_NAMES[i][1]}`;
   let target=-items[i].deg; if(target<-180)target+=360; // turn the shortest way
   // 1: lift the diamond out of the star, 2: turn it upright and zoom in
   tween({sep:0,rot:0,zoom:0,idx:i},{idx:i,sep:SEP,rot:0,zoom:0},380,()=>{
     tween(cur,{idx:i,sep:SEP,rot:target,zoom:1},900,()=>{
       document.getElementById('back').classList.add('show');
-      const zh=document.getElementById('zoomHint');
-      zh.textContent=`Scales and arpeggios: tap the top half for ${SCALE_NAMES[i][0]}, the bottom half for ${SCALE_NAMES[i][1]}`;
-      zh.classList.add('show');
     });
   });
 }
@@ -1780,7 +1773,6 @@ function reset(){
   if(closing)return;
   const i=zoomIdx; zoomIdx=-1; closing=true; setTargets();   // everything brightens as we zoom back out
   document.getElementById('back').classList.remove('show');
-  document.getElementById('zoomHint').classList.remove('show');
   tween(cur,{idx:i,sep:SEP,rot:0,zoom:0},800,()=>{
     tween(cur,{idx:i,sep:0,rot:0,zoom:0},300,()=>{
       star.appendChild(items[i].wrap); closing=false;
@@ -1799,7 +1791,6 @@ function snapBack(){
   if(zoomIdx>=0) star.appendChild(items[zoomIdx].wrap);
   zoomIdx=-1; closing=false; picked.clear();
   document.getElementById('back').classList.remove('show');
-  document.getElementById('zoomHint').classList.remove('show');
   cur={sep:0,rot:0,zoom:0,idx:-1}; draw(cur); setTargets();
 }
 function clickDiamond(i,half){
