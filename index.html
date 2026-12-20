@@ -157,12 +157,12 @@
   #app header p { color:#a8a07f; font-family:"Fell",Georgia,serif; font-style:italic; font-size:16px; }
   /* the back button: a chevron and a little star, on a brass push-button */
   #app header.exhead { align-items:center; flex-wrap:nowrap; padding:16px 24px 4px; }
-  #app .starbtn { flex:none; display:inline-flex; align-items:center; justify-content:center; width:84px; height:52px; border-radius:8px; color:#2a1c0c; text-decoration:none;
+  #app .starbtn, #home #back.starbtn { flex:none; display:inline-flex; align-items:center; justify-content:center; width:84px; height:52px; border-radius:8px; color:#2a1c0c; text-decoration:none;
     border:1px solid #4d3b1a; background:linear-gradient(#e6cf95 0%,#c2a35f 50%,#9c7d45 100%);
     box-shadow: inset 0 1px 0 rgba(255,246,215,.7), 0 2px 0 #3a2b12, 0 3px 6px rgba(0,0,0,.45); transition:transform .05s, box-shadow .05s; }
-  #app .starbtn:hover { background:linear-gradient(#f0dca5 0%,#cdae6b 50%,#a6864c 100%); }
-  #app .starbtn:active { transform:translateY(2px); box-shadow: inset 0 1px 0 rgba(255,246,215,.5), 0 1px 2px rgba(0,0,0,.4); }
-  #app .starbtn:focus-visible { outline:3px solid #69a7ff; outline-offset:2px; }
+  #app .starbtn, #home #back.starbtn:hover { background:linear-gradient(#f0dca5 0%,#cdae6b 50%,#a6864c 100%); }
+  #app .starbtn, #home #back.starbtn:active { transform:translateY(2px); box-shadow: inset 0 1px 0 rgba(255,246,215,.5), 0 1px 2px rgba(0,0,0,.4); }
+  #app .starbtn, #home #back.starbtn:focus-visible { outline:3px solid #69a7ff; outline-offset:2px; }
   /* a panel: dark petrol metal with faint brushed lines, a brass frame and a rivet in each corner */
   #app .card { position:relative; color:#e8dcc0; border:1px solid #03100f; border-radius:10px; padding:20px 24px;
     background: repeating-linear-gradient(90deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px), linear-gradient(160deg,#17505c 0%,#0e3a44 45%,#092c34 100%);
@@ -239,7 +239,8 @@
   #app .gone { display:none !important; }
   @media (max-width: 760px) {
     #app header.exhead { padding:12px 10px 2px; gap:12px; }
-    #app .starbtn { width:72px; height:46px; }
+    #app .starbtn, #home #back.starbtn { width:72px; height:46px; }
+    #home #back.starbtn { top:12px; left:10px; }
     #app header.exhead p { font-size:14px; }
     #app .keyhead { gap:12px 16px; }
     #app .kh-text h2 { font-size:32px; }
@@ -311,8 +312,7 @@
 #home .centre:active .press{transform:scale(.96)}
 #home .centre .press{transform-box:fill-box;transform-origin:center;transition:transform .08s}
 #home .centre:focus-visible .rimline{stroke:#9fe3e0;stroke-width:2.4}
-#home #back{position:absolute;top:12px;left:12px;font:inherit;font-family:"Fell",Georgia,serif;font-size:17px;padding:6px 14px;border:1px solid #8f7646;border-radius:8px;
-  background:linear-gradient(#d6bd84,#a5874e);color:#000;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .3s;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#home #back{position:fixed;top:16px;left:24px;z-index:50;padding:0;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .3s,transform .05s,box-shadow .05s}
 #home #back.show{opacity:1;pointer-events:auto}
 #home .hint{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#8fb0b3;font-size:13px;font-style:italic;font-family:Georgia,serif;transition:opacity .3s}
 
@@ -364,7 +364,8 @@
     <g id="lifted"></g>
   </g>
 </svg>
-<button id="back" type="button">← Back to the circle</button>
+<!-- the same chevron-and-star back button as on the Exercise Pages, in the same place -->
+<button id="back" type="button" class="starbtn" title="Back to the star" aria-label="Back to the star"><svg viewBox="2 0 62 36" width="70" height="41" aria-hidden="true"><path d="M17 7 L7 18 L17 29" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><polygon transform="translate(46 18) scale(1.3) translate(-46 -18)" points="46.00,5.50 47.67,11.75 52.25,7.17 50.58,13.42 56.83,11.75 52.25,16.33 58.50,18.00 52.25,19.67 56.83,24.25 50.58,22.58 52.25,28.83 47.67,24.25 46.00,30.50 44.33,24.25 39.75,28.83 41.42,22.58 35.17,24.25 39.75,19.67 33.50,18.00 39.75,16.33 35.17,11.75 41.42,13.42 39.75,7.17 44.33,11.75" fill="currentColor"/></svg></button>
 <div class="hint" id="hint" hidden></div>
 <!-- Help Boxes for the star (shown while the Help Button is on); they never block clicks on the star -->
 <div id="starHelp" aria-live="polite">
@@ -1840,12 +1841,12 @@ function layoutHelp(){
   if(zoomed){
     const b=boxes[3], i=zoomIdx;
     b.style.maxWidth=''; const want=Math.min(b.offsetWidth,200);
-    const backB=document.getElementById('back'), minTop=backB.offsetTop+backB.offsetHeight+10;
+    const minTop=document.getElementById('back').getBoundingClientRect().bottom-sr.top+10;
     let a=D, edge=pt(i,D,-W);                          // start beside the diamond's widest point (its left corner)
     while(edge[0]-M-26<want&&a<R-30){a+=6; edge=pt(i,a,-W*(R-a)/(R-D));}
     const room=edge[0]-M-26; if(room<b.offsetWidth) b.style.maxWidth=Math.max(120,room)+'px';
     b.style.left=Math.max(M,edge[0]-26-b.offsetWidth)+'px';
-    b.style.top=Math.max(minTop,edge[1]-b.offsetHeight/2)+'px';
+    b.style.top=Math.max(M,minTop,edge[1]-b.offsetHeight/2)+'px';
     const r=rect(b), ins=a=>W*(a>D?(R-a)/(R-D):a/D)*.5;
     const up=pt(i,(D+SIG_R+R)/2,-ins((D+SIG_R+R)/2)), down=pt(i,(D-SIG_R+46)/2,-ins((D-SIG_R+46)/2));
     // the lower arrow bends round the diamond's left corner, so it doesn't cross the circle
