@@ -120,6 +120,18 @@
     .tabs { padding: 8px 10px 0; }
     .tabs button { flex: 1; justify-content: center; padding: 8px 6px; font-size: 14px; }
   }
+  /* ---------- The Help Button: a brass "?" at the top right of every screen, the same size as the Back button ---------- */
+  #helpBtn { position:absolute; top:16px; right:24px; z-index:50; width:84px; height:52px; padding:0; display:flex; align-items:center; justify-content:center;
+    font-family:Georgia,"Times New Roman",serif; font-weight:700; font-size:30px; line-height:1; color:#2a1c0c; border:1px solid #4d3b1a; border-radius:8px; cursor:pointer;
+    background:linear-gradient(#e6cf95 0%,#c2a35f 50%,#9c7d45 100%); text-shadow:0 1px 0 rgba(255,244,210,.5);
+    box-shadow: inset 0 1px 0 rgba(255,246,215,.7), 0 2px 0 #3a2b12, 0 3px 6px rgba(0,0,0,.45); transition:transform .05s, box-shadow .05s; }
+  #helpBtn:hover { background:linear-gradient(#f0dca5 0%,#cdae6b 50%,#a6864c 100%); }
+  #helpBtn:active { transform:translateY(2px); }
+  /* switched on: pressed in and glowing, like the Scale / Arpeggio buttons */
+  #helpBtn[aria-pressed="true"] { background:linear-gradient(#fff0c2 0%,#e8c97f 50%,#bf9a52 100%); transform:translateY(2px);
+    box-shadow: inset 0 1px 0 #fff8e0, 0 0 0 #3a2b12, 0 0 16px rgba(245,215,135,.6); }
+  #helpBtn:focus-visible { outline:3px solid #69a7ff; outline-offset:2px; }
+  @media (max-width: 760px) { #helpBtn { top:12px; right:10px; width:72px; height:46px; font-size:27px; } }
   /* ---------- Petrol blue and brass: each area is a panel of an old instrument ---------- */
   body:not(.view-home) { background:#061c22 radial-gradient(ellipse at 50% 0%, #134551 0%, #0b2f37 45%, #061c22 100%) fixed; color:#e8dcc0; }
   #app header h1 { font-family:"Fell",Georgia,serif; font-weight:400; font-size:32px; letter-spacing:1.5px; color:#d8bd7e; text-shadow:0 1px 0 #000, 0 0 12px rgba(200,171,108,.25); }
@@ -232,7 +244,8 @@
 
 #home{margin:0;height:100vh;height:100dvh;color:var(--brass);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;
   background:radial-gradient(ellipse at 50% 45%,#14505d 0%,var(--petrol) 45%,var(--petrol-deep) 100%)}
-#home header{display:block;text-align:center;padding:16px 18px 4px}
+#home header{display:block;text-align:center;padding:16px 112px 4px}   /* room on each side for the Help Button */
+@media (max-width:560px){#home header{padding:12px 86px 2px}}
 #home h1{margin:0;font-size:40px;letter-spacing:2px;font-family:"Fell",Georgia,"Times New Roman",serif;font-weight:400;color:#d9bf85;text-shadow:0 1px 0 #000,0 0 12px rgba(217,191,133,.25)}
 #home p.sub{margin:2px 0 0;color:#8fb0b3;font-style:italic;font-family:"Fell",Georgia,serif;font-size:17px}
 #home .stage{flex:1;min-height:0;position:relative;margin:6px 10px 10px;overflow:hidden}   /* no frame: the star sits on the page itself */
@@ -274,6 +287,9 @@
 </style>
 </head>
 <body class="view-home">
+<!-- The Help Button: on every screen, top right. It switches the Help Boxes on and off (body class "help-on"),
+     and stays the way you left it as you move between screens (and next visit). -->
+<button type="button" id="helpBtn" aria-pressed="false" title="Help: show or hide explanations" aria-label="Help">?</button>
 <section id="home">
 <header><h1>Sight Reading Star: Cello</h1></header>
 <div class="stage">
@@ -1752,6 +1768,20 @@ document.getElementById('back').addEventListener('click',reset);
 svg.addEventListener('click',reset);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('view-home'))reset();});
 draw(cur);
+})();
+</script>
+<script>
+// ---------- The Help Button ----------
+(() => {
+  const btn = document.getElementById('helpBtn');
+  const set = on => {
+    document.body.classList.toggle('help-on', on);
+    btn.setAttribute('aria-pressed', String(on));
+    try { localStorage.setItem('celloSRhelp', on ? '1' : '0'); } catch (e) {}
+  };
+  let on = false; try { on = localStorage.getItem('celloSRhelp') === '1'; } catch (e) {}
+  set(on);
+  btn.addEventListener('click', e => { e.stopPropagation(); set(!document.body.classList.contains('help-on')); });
 })();
 </script>
 </body>

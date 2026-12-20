@@ -195,6 +195,13 @@ async function runStar(name, contextOptions) {
     const k = await page.getAttribute('#khName', 'data-key');
     if (k !== 'em') problems.push(`the bottom half of G/Em opened the scales page for "${k}"`);
   }
+  // the Help Button stays switched on as you move between screens, until switched off
+  await page.click('#helpBtn');
+  if (await page.getAttribute('#helpBtn', 'aria-pressed') !== 'true') problems.push('the Help Button did not switch on');
+  await page.click('#toStar'); await page.waitForSelector('#home .key');
+  if (await page.getAttribute('#helpBtn', 'aria-pressed') !== 'true' || !(await page.isVisible('#helpBtn'))) problems.push('the Help Button did not stay on when going back to the star');
+  await page.click('#helpBtn');
+  if (await page.$eval('body', b => b.classList.contains('help-on'))) problems.push('the Help Button did not switch off');
   await browser.close();
   return { name: 'star ' + name, errors, problems, shot };
 }

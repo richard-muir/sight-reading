@@ -40,6 +40,8 @@ All in `index.html`, which holds three pages, chosen by the part of the address 
 - **`#sight-reading?keys=C,F`**: sight-reading in those keys only (one at random per exercise; `F#/Gb` means both spellings; no list means every key). Each diamond is a key signature, so it covers the major and its relative minor.
 - **`#scales?key=am`**: Scales and Arpeggios, starting in that key (ids as in `SCALE_KEYS`). There is no key dropdown: the key comes only from the star. Scale and Arpeggio are two linked buttons (`#btnScale`, `#btnArp`).
 
+The Help Button (`#helpBtn`, top right on every screen) switches the class `help-on` on the body, for the Help Boxes Emily will describe screen by screen; its on/off state is kept in `localStorage` under `celloSRhelp`.
+
 Both practice pages are styled like panels of an old petrol-blue and brass instrument (CSS under `#app` at the end of the first `<style>` block). Each has a title panel (`.keyhead`) with the key signature drawn by `drawKeySig`.
 
 `route()` at the end of the app script reads the address and shows the right page. The practice pages are inside `<div id="app">`; the body has class `view-home` on the star. Old links to `#sight-reading` and `#scales` still work.
