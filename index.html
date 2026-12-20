@@ -261,6 +261,19 @@
 #home #zoomHint{position:absolute;top:62px;left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 40px);box-sizing:border-box;padding:6px 14px;border-radius:8px;background:rgba(4,22,27,.78);border:1px solid rgba(200,171,108,.35);text-align:center;font-family:"Fell",Georgia,serif;font-size:17px;color:#e8d197;
   text-shadow:0 1px 2px #000;opacity:0;pointer-events:none;transition:opacity .3s}
 #home #zoomHint.show{opacity:1}
+/* Help Boxes: small ivory cards with a brass edge, and pale arrows pointing at the star */
+#home #starHelp{position:absolute;inset:0;pointer-events:none;z-index:5}
+#home #helpLines{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#home #helpLines > path{fill:none;stroke:#f3e3b3;stroke-width:2;stroke-linecap:round;filter:drop-shadow(0 1px 1px rgba(0,0,0,.7))}
+#home #helpLines path.link{stroke-dasharray:none;stroke-width:2}
+#home #helpLines circle,#home #helpLines .head{fill:#f3e3b3;filter:drop-shadow(0 1px 1px rgba(0,0,0,.7))}
+body.help-on #home #zoomHint{display:none}   /* the Help Box says it instead */
+#home .helpbox{position:absolute;display:none;box-sizing:border-box;max-width:230px;padding:9px 13px;border-radius:7px;
+  background:linear-gradient(#f8efd8,#ecdcb6);border:2px solid #b69a5c;box-shadow:0 0 0 1px #3d2e14,0 4px 12px rgba(0,0,0,.55);
+  font-family:"Fell",Georgia,serif;font-size:16px;line-height:1.3;color:#1f1508}
+#home .helpbox b{display:block;font-weight:400;letter-spacing:.06em;font-size:15px;margin-bottom:3px;color:#5a2a14}
+#home .helpbox.show{display:block}
+@media (max-width:560px){#home .helpbox{max-width:180px;font-size:14px;padding:7px 10px}#home .helpbox b{font-size:13px}}
 @media (max-width:560px){#home h1{font-size:28px;letter-spacing:1px}}
 @media (max-width:560px){#home #zoomHint{font-size:14px;padding:4px 10px;top:58px}}
 #home .key:focus-visible .edge{stroke:#9fe3e0;stroke-width:2.6}
@@ -335,6 +348,14 @@
 <button id="back" type="button">← Back to the circle</button>
 <div class="hint" id="hint" hidden></div>
 <div id="zoomHint"></div>
+<!-- Help Boxes for the star (shown while the Help Button is on); they never block clicks on the star -->
+<div id="starHelp" aria-live="polite">
+  <svg id="helpLines" aria-hidden="true"><defs><marker id="helpArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#f3e3b3"/></marker></defs></svg>
+  <div class="helpbox" id="hb1"><b>PRACTICE SIGHT READING.</b> Select the keys you’d like to work on. You can select more than one</div>
+  <div class="helpbox" id="hb2"><b>PRACTICE SCALES AND ARPEGGIOS.</b> Double-tap the key you’d like to work on</div>
+  <div class="helpbox" id="hb3">Now tap here for sight reading exercises</div>
+  <div class="helpbox" id="hb4"><b>PRACTICE SCALES AND ARPEGGIOS.</b> Now select your key</div>
+</div>
 </div>
 </section>
 <div id="app">
@@ -1673,6 +1694,7 @@ function setTargets(){
     want[i]= zoomIdx>=0 ? (i===zoomIdx?1:FADED) : (picked.size===0||picked.has(i)?1:FADED);
   });
   if(!fadeRun){lastT=performance.now();fadeRun=requestAnimationFrame(fadeStep);}
+  layoutHelp();
 }
 function fadeStep(now){
   const k=1-Math.exp(-(now-lastT)/110); lastT=now;   // about a third of a second to settle
@@ -1700,6 +1722,7 @@ function draw(s){
   });
   mech.style.opacity=1-0.45*s.zoom;        // the compass ring dims a little when zoomed; the centre button never fades
   svg.setAttribute('viewBox',viewFor(s.zoom).map(v=>v.toFixed(2)).join(' '));
+  layoutHelp();
 }
 function tween(from,to,ms,done){
   cancelAnimationFrame(anim);
@@ -1767,6 +1790,71 @@ items.forEach((it,i)=>{
 document.getElementById('back').addEventListener('click',reset);
 svg.addEventListener('click',reset);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('view-home'))reset();});
+
+// ---- Help Boxes on the star (while the Help Button is on) ----
+// Before zooming: box 1 (top right, sight reading) and box 2 (bottom left, scales), each with an arrow to the
+// nearest diamond. Once a key is picked, box 3 appears under box 1, joined to it, with an arrow to the centre button.
+// Zoomed in on a diamond: only box 4, to its left, with arrows to the top and bottom halves. Nothing shows mid-animation.
+function layoutHelp(){
+  const stage=svg.parentNode, lines=document.getElementById('helpLines');
+  if(!lines) return;
+  const boxes=[1,2,3,4].map(n=>document.getElementById('hb'+n));
+  [...lines.querySelectorAll('path,circle,polygon')].forEach(n=>n.remove());
+  const on=document.body.classList.contains('help-on')&&document.body.classList.contains('view-home');
+  const zoomed=zoomIdx>=0&&!closing&&cur.zoom>=1, moving=(zoomIdx>=0||closing)&&!zoomed;
+  const show=[on&&zoomIdx<0&&!moving, on&&zoomIdx<0&&!moving, on&&zoomIdx<0&&!moving&&picked.size>0, on&&zoomed];
+  boxes.forEach((b,k)=>b.classList.toggle('show',show[k]));
+  if(!on||moving) return;
+  const sr=stage.getBoundingClientRect(), M=10;
+  // a point on a diamond (along its middle line, from the centre) in page pixels, relative to the stage
+  const pt=(i,along,perp=0)=>{const p=svg.createSVGPoint();p.x=C+perp;p.y=C-along;const q=p.matrixTransform(items[i].g.getScreenCTM());return [q.x-sr.left,q.y-sr.top];};
+  const rect=b=>({x:b.offsetLeft,y:b.offsetTop,w:b.offsetWidth,h:b.offsetHeight});
+  // where a line from the middle of a box towards a target leaves the box
+  const exitPt=(r,[tx,ty])=>{const cx=r.x+r.w/2,cy=r.y+r.h/2,dx=tx-cx,dy=ty-cy;const k=Math.min(Math.abs((r.w/2+4)/(dx||1e-6)),Math.abs((r.h/2+4)/(dy||1e-6)));return [cx+dx*k,cy+dy*k];};
+  const arrow=(from,to,back=10,ctrl)=>{const [x1,y1]=from,[x2,y2]=to,L=Math.hypot(x2-x1,y2-y1)||1,ex=x2-(x2-x1)/L*back,ey=y2-(y2-y1)/L*back;
+    const [mx,my]=ctrl||[(x1+ex)/2+(ey-y1)*.12,(y1+ey)/2-(ex-x1)*.12];      // a gentle curve (or one bent round a given point)
+    el('path',{d:`M${x1.toFixed(1)},${y1.toFixed(1)}Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`},lines);
+    // the arrowhead, pointing the way the curve arrives
+    const ax=ex-mx,ay=ey-my,al=Math.hypot(ax,ay)||1,ux=ax/al,uy=ay/al,hl=11,hw=5.5,tx=ex+ux*4,ty=ey+uy*4;
+    el('polygon',{class:'head',points:`${tx},${ty} ${tx-ux*hl-uy*hw},${ty-uy*hl+ux*hw} ${tx-ux*hl+uy*hw},${ty-uy*hl-ux*hw}`},lines);};
+  const nearest=(r,c=[r.x+r.w/2,r.y+r.h/2],ok=()=>true)=>{let best=-1,bd=1e9;items.forEach((_,i)=>{const p=pt(i,R*.72);const d=Math.hypot(p[0]-c[0],p[1]-c[1]);if(ok(p)&&d<bd){bd=d;best=i;}});return best<0?nearest(r,c):pt(best,R*.72);};
+  if(zoomed){
+    const b=boxes[3], i=zoomIdx;
+    b.style.maxWidth=''; const want=Math.min(b.offsetWidth,200);
+    const backB=document.getElementById('back'), minTop=backB.offsetTop+backB.offsetHeight+10;
+    let a=D, edge=pt(i,D,-W);                          // start beside the diamond's widest point (its left corner)
+    while(edge[0]-M-26<want&&a<R-30){a+=6; edge=pt(i,a,-W*(R-a)/(R-D));}
+    const room=edge[0]-M-26; if(room<b.offsetWidth) b.style.maxWidth=Math.max(120,room)+'px';
+    b.style.left=Math.max(M,edge[0]-26-b.offsetWidth)+'px';
+    b.style.top=Math.max(minTop,edge[1]-b.offsetHeight/2)+'px';
+    const r=rect(b), ins=a=>W*(a>D?(R-a)/(R-D):a/D)*.5;
+    const up=pt(i,(D+SIG_R+R)/2,-ins((D+SIG_R+R)/2)), down=pt(i,(D-SIG_R+46)/2,-ins((D-SIG_R+46)/2));
+    // the lower arrow bends round the diamond's left corner, so it doesn't cross the circle
+    const corner=pt(i,D,-W);
+    arrow([r.x+r.w,r.y+r.h*.3],up,4); arrow([r.x+r.w*.7,r.y+r.h+4],down,4,[Math.min(corner[0]-30,r.x+r.w*.7),corner[1]+(down[1]-corner[1])*.3]);
+    return;
+  }
+  const [b1,b2,b3]=boxes;
+  b1.style.left=(sr.width-M-b1.offsetWidth)+'px'; b1.style.top=M+'px';
+  b2.style.left=M+'px'; b2.style.top=(sr.height-M-b2.offsetHeight)+'px';
+  const r1=rect(b1), r2=rect(b2);
+  // box 1's arrow leaves its left side and bends down to a diamond to its left, so it never runs behind box 3
+  const s1=[r1.x-4,r1.y+r1.h/2], t1=nearest(r1,s1,p=>p[0]<r1.x-12);
+  arrow(s1,t1,10,[t1[0],s1[1]]); arrow(exitPt(r2,nearest(r2)),nearest(r2));
+  if(picked.size){
+    b3.style.left=(sr.width-M-b3.offsetWidth)+'px'; b3.style.top=(r1.y+r1.h+34)+'px';
+    const r3=rect(b3), x=r3.x+r3.w/2;
+    // the flow-chart link from box 1 down to box 3
+    el('path',{class:'link',d:`M${x},${r1.y+r1.h+2}L${x},${r3.y-2}`},lines);
+    el('circle',{cx:x,cy:r1.y+r1.h+2,r:3},lines); el('circle',{cx:x,cy:r3.y-2,r:3},lines);
+    // the arrow to the centre button, stopping at its rim
+    const hb=hubcap.getBoundingClientRect(), hc=[hb.left+hb.width/2-sr.left,hb.top+hb.height/2-sr.top];
+    const from=exitPt(r3,hc), L=Math.hypot(hc[0]-from[0],hc[1]-from[1]), rr=hb.width/2+6;
+    arrow(from,[hc[0]-(hc[0]-from[0])/L*rr,hc[1]-(hc[1]-from[1])/L*rr],0);
+  }
+}
+new MutationObserver(layoutHelp).observe(document.body,{attributes:true,attributeFilter:['class']});
+addEventListener('resize',layoutHelp);
 draw(cur);
 })();
 </script>

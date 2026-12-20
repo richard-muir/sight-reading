@@ -200,6 +200,12 @@ async function runStar(name, contextOptions) {
   if (await page.getAttribute('#helpBtn', 'aria-pressed') !== 'true') problems.push('the Help Button did not switch on');
   await page.click('#toStar'); await page.waitForSelector('#home .key');
   if (await page.getAttribute('#helpBtn', 'aria-pressed') !== 'true' || !(await page.isVisible('#helpBtn'))) problems.push('the Help Button did not stay on when going back to the star');
+  // the star's Help Boxes: two to start with, a third once a key is picked
+  await page.waitForTimeout(400);
+  const shown = () => page.locator('#home .helpbox.show').count();
+  if (await shown() !== 2) problems.push(`with help on, the star should show 2 Help Boxes, found ${await shown()}`);
+  await page.locator('#home .key').nth(3).click({ force: true }); await page.waitForTimeout(300);
+  if (!(await page.isVisible('#hb3'))) problems.push('picking a key with help on did not show the "Now tap here" Help Box');
   await page.click('#helpBtn');
   if (await page.$eval('body', b => b.classList.contains('help-on'))) problems.push('the Help Button did not switch off');
   await browser.close();
