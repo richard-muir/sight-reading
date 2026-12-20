@@ -205,10 +205,14 @@ async function runStar(name, contextOptions) {
   if (!/Make your selections/.test(await page.textContent('#tourText'))) problems.push('Next did not move to the second Help Box');
   await page.click('#toStar'); await page.waitForSelector('#home .key');
   if (await page.getAttribute('#helpBtn', 'aria-pressed') !== 'true' || !(await page.isVisible('#helpBtn'))) problems.push('the Help Button did not stay on when going back to the star');
-  // the star's Help Boxes: two to start with, a third once a key is picked
+  // the star's Help Boxes: three to start with, a third once a key is picked
   await page.waitForTimeout(400);
   const shown = () => page.locator('#home .helpbox.show').count();
-  if (await shown() !== 2) problems.push(`with help on, the star should show 2 Help Boxes, found ${await shown()}`);
+  if (await shown() !== 3) problems.push(`with help on, the star should show 3 Help Boxes, found ${await shown()}`);
+  const cls = id => page.getAttribute(id, 'class');
+  if (!/\blit\b/.test(await cls('#hb0'))) problems.push('the "What do you want to do?" box should start lit up');
+  await page.click('#hb2'); await page.waitForTimeout(100);
+  if (!/\blit\b/.test(await cls('#hb2')) || !/\bdim\b/.test(await cls('#hb1')) || !/\bdim\b/.test(await cls('#hb0'))) problems.push('tapping the scales Help Box did not light it and dim the others');
   await page.locator('#home .key').nth(3).click({ force: true }); await page.waitForTimeout(300);
   if (!(await page.isVisible('#hb3'))) problems.push('picking a key with help on did not show the "Now tap here" Help Box');
   await page.click('#helpBtn');

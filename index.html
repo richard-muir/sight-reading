@@ -292,6 +292,11 @@ body.help-on #home #zoomHint{display:none}   /* the Help Box says it instead */
   font-family:"Fell",Georgia,serif;font-size:16px;line-height:1.3;color:#1f1508}
 #home .helpbox b{display:block;font-weight:400;letter-spacing:.06em;font-size:15px;margin-bottom:3px;color:#5a2a14}
 #home .helpbox.show{display:block}
+/* the flow chart: the box to follow next is lit up, the others dim; boxes 1 and 2 can be tapped to choose */
+#home #hb1,#home #hb2{pointer-events:auto;cursor:pointer}
+#home .helpbox{transition:filter .25s,background .25s,box-shadow .25s}
+#home .helpbox.lit{background:linear-gradient(#fffbf1,#f7edd2);border-color:#e3c98a;box-shadow:0 0 0 1px #3d2e14,0 0 18px rgba(255,236,180,.55),0 4px 12px rgba(0,0,0,.5)}
+#home .helpbox.dim{filter:brightness(.66) saturate(.85)}
 @media (max-width:560px){#home .helpbox{max-width:180px;font-size:14px;padding:7px 10px}#home .helpbox b{font-size:13px}}
 @media (max-width:560px){#home h1{font-size:28px;letter-spacing:1px}}
 @media (max-width:560px){#home #zoomHint{font-size:14px;padding:4px 10px;top:58px}}
@@ -370,6 +375,7 @@ body.help-on #home #zoomHint{display:none}   /* the Help Box says it instead */
 <!-- Help Boxes for the star (shown while the Help Button is on); they never block clicks on the star -->
 <div id="starHelp" aria-live="polite">
   <svg id="helpLines" aria-hidden="true"><defs><marker id="helpArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#f3e3b3"/></marker></defs></svg>
+  <div class="helpbox" id="hb0">What do you want to do?</div>
   <div class="helpbox" id="hb1"><b>PRACTICE SIGHT READING.</b> Select the keys you’d like to work on. You can select more than one</div>
   <div class="helpbox" id="hb2"><b>PRACTICE SCALES AND ARPEGGIOS.</b> Double-tap the key you’d like to work on</div>
   <div class="helpbox" id="hb3">Now tap here for sight reading exercises</div>
@@ -1811,9 +1817,10 @@ svg.addEventListener('click',reset);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('view-home'))reset();});
 
 // ---- Help Boxes on the star (while the Help Button is on) ----
-// Before zooming: box 1 (top left, sight reading) and box 2 (bottom right, scales), each with an arrow to the
-// nearest diamond. Once a key is picked, box 3 appears under box 1, joined to it, with an arrow to the centre button.
+// Before zooming: box 0 (top right, "What do you want to do?") joined by flow-chart lines to box 1 (middle left,
+// sight reading) and box 2 (bottom right, scales), each with an arrow to the nearest diamond. Once a key is picked, box 3 appears under box 1, joined to it, with an arrow to the centre button.
 // Zoomed in on a diamond: only box 4, to its left, with arrows to the top and bottom halves. Nothing shows mid-animation.
+let choice='', wasOn=false;   // which branch of the flow chart was tapped ('sight' or 'scales')
 function layoutHelp(){
   const stage=svg.parentNode, lines=document.getElementById('helpLines');
   if(!lines) return;
@@ -1823,6 +1830,8 @@ function layoutHelp(){
   const zoomed=zoomIdx>=0&&!closing&&cur.zoom>=1, moving=(zoomIdx>=0||closing)&&!zoomed;
   const show=[on&&zoomIdx<0&&!moving, on&&zoomIdx<0&&!moving, on&&zoomIdx<0&&!moving&&picked.size>0, on&&zoomed];
   boxes.forEach((b,k)=>b.classList.toggle('show',show[k]));
+  const b0=document.getElementById('hb0'); b0.classList.toggle('show',show[0]);
+  const helpNow=document.body.classList.contains('help-on'); if(helpNow&&!wasOn) choice=''; wasOn=helpNow;   // each time help is switched on, start the flow chart again
   if(!on||moving) return;
   const sr=stage.getBoundingClientRect(), M=10;
   // a point on a diamond (along its middle line, from the centre) in page pixels, relative to the stage
@@ -1853,30 +1862,46 @@ function layoutHelp(){
     arrow([r.x+r.w,r.y+r.h*.3],up,4); arrow([r.x+r.w*.7,r.y+r.h+4],down,4,[Math.min(corner[0]-30,r.x+r.w*.7),corner[1]+(down[1]-corner[1])*.3]);
     return;
   }
-  const [b1,b2,b3]=boxes;
-  b1.style.top=M+'px'; b2.style.top=(sr.height-M-b2.offsetHeight)+'px'; b3.style.top=(M+b1.offsetHeight+34)+'px';
-  // Sight reading boxes (1 and 3) on the left, the scales box (2) at the bottom right.
-  // On a wide screen they come in from the corners until they sit a little way over the star's rim.
-  let x1=M, x2=sr.width-M-b2.offsetWidth;
-  if(sr.width>760){
-    const ring=document.getElementById('star').getBoundingClientRect(), cx=ring.left+ring.width/2-sr.left, cy=ring.top+ring.height/2-sr.top, Rr=ring.width/2, OVER=28;
-    // how far across the rim a box's inner side reaches, at the box's point nearest the centre
+  const [b1,b2,b3]=boxes, wide=sr.width>760;
+  // the flow chart's colours: box 0 lit until box 1 or 2 is tapped, then the tapped one lit and the rest dim
+  b0.classList.toggle('lit',!choice); b0.classList.toggle('dim',!!choice);
+  b1.classList.toggle('lit',choice==='sight'); b1.classList.toggle('dim',choice!=='sight');
+  b2.classList.toggle('lit',choice==='scales'); b2.classList.toggle('dim',choice!=='scales');
+  const ring=document.getElementById('star').getBoundingClientRect(), cx=ring.left+ring.width/2-sr.left, cy=ring.top+ring.height/2-sr.top, Rr=ring.width/2;
+  // box 3 is measured even before it shows, so nothing shifts when a key is picked
+  const hid=!b3.classList.contains('show'); if(hid){b3.style.visibility='hidden';b3.classList.add('show');}
+  const h3=b3.offsetHeight; if(hid){b3.classList.remove('show');b3.style.visibility='';}
+  const w0=b0.offsetWidth, w1=b1.offsetWidth, w2=b2.offsetWidth, h0=b0.offsetHeight, h1=b1.offsetHeight, h2=b2.offsetHeight;
+  // Box 0 top right; box 2 bottom right; box 1 (with box 3 under it) middle left on a wide screen, top left on a phone
+  const t0=M, t2=sr.height-M-h2, y1=wide?Math.max(t0+h0+40,cy-20-h1):M, t3=y1+h1+34;
+  let x0=sr.width-M-w0, x1=M, x2=sr.width-M-w2;
+  if(wide){
+    // come in from the corners until they sit a little way over the star's rim, but never over a diamond's point
+    const OVER=28, tips=items.map((_,i)=>pt(i,R));
     const rimX=(top,h,side)=>{const y=Math.min(Math.max(cy,top),top+h),dy=y-cy;return Math.abs(dy)<Rr?cx+side*Math.sqrt(Rr*Rr-dy*dy):null;};
-    // box 3 counts even before it shows, so box 1 doesn't shift sideways when a key is picked
-    const hid=!b3.classList.contains('show'); if(hid){b3.style.visibility='hidden';b3.classList.add('show');}
-    const t3=b3.offsetTop, h3=b3.offsetHeight; if(hid){b3.classList.remove('show');b3.style.visibility='';}
-    const lefts=[[b1.offsetTop,b1.offsetHeight],[t3,h3]]
-      .map(([t,h])=>rimX(t,h,-1)).filter(v=>v!==null).map(v=>v+OVER-b1.offsetWidth);
-    if(lefts.length) x1=Math.max(M,Math.min(...lefts));
-    const e2=rimX(b2.offsetTop,b2.offsetHeight,1); if(e2!==null) x2=Math.min(x2,Math.max(M,e2-OVER));
-  }
-  b1.style.left=x1+'px'; b2.style.left=x2+'px';
-  const r1=rect(b1), r2=rect(b2);
-  // box 1's arrow leaves its right side and bends down to a diamond to its right, so it never runs behind box 3
-  const s1=[r1.x+r1.w+4,r1.y+r1.h/2], t1=nearest(r1,s1,p=>p[0]>r1.x+r1.w+12);
+    const inner=(top,h,side)=>{let X=rimX(top,h,side); if(X===null) return null; X-=side*OVER;
+      tips.forEach(([tx,ty])=>{if(ty>top-8&&ty<top+h+8&&(tx-cx)*side>0) X=side<0?Math.min(X,tx-12):Math.max(X,tx+12);}); return X;};
+    const L=[inner(y1,h1,-1),inner(t3,h3,-1)].filter(v=>v!==null); if(L.length) x1=Math.max(M,Math.min(...L)-w1);
+    const X0=inner(t0,h0,1); if(X0!==null) x0=Math.min(x0,Math.max(M,X0));
+    const X2=inner(t2,h2,1); if(X2!==null) x2=Math.min(x2,Math.max(M,X2));
+  } else b0.style.maxWidth=Math.max(110,sr.width-3*M-w1-6)+'px';
+  if(!wide) x0=sr.width-M-b0.offsetWidth;
+  b0.style.left=x0+'px'; b0.style.top=t0+'px'; b1.style.left=x1+'px'; b1.style.top=y1+'px';
+  b2.style.left=x2+'px'; b2.style.top=t2+'px'; b3.style.left=x1+'px'; b3.style.top=t3+'px';
+  const r0=rect(b0), r1=rect(b1), r2=rect(b2);
+  // flow-chart lines (straight, with a dot at each end) from box 0 to boxes 1 and 2
+  const link=pts=>{el('path',{class:'link',d:'M'+pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join('L')},lines);
+    [pts[0],pts[pts.length-1]].forEach(([x,y])=>el('circle',{cx:x,cy:y,r:3},lines));};
+  if(r1.y<r0.y+r0.h){ const y=Math.max(r0.y,r1.y)+Math.min(r0.h,r1.h)/2; link([[r0.x-2,y],[r1.x+r1.w+2,y]]); }
+  else { const x=r1.x+r1.w/2, y=Math.max(r0.y+8,Math.min(r0.y+r0.h/2,ring.top-sr.top-8)); link([[r0.x-2,y],[x,y],[x,r1.y-2]]); }
+  const xv=r2.x+r2.w-24;
+  if(xv>r0.x+r0.w+10){ const y=r0.y+r0.h/2; link([[r0.x+r0.w+2,y],[xv,y],[xv,r2.y-2]]); }
+  else { const xo=sr.width-3, ya=r0.y+r0.h/2, yb=r2.y+r2.h/2;           // round the outside, clear of the star
+    link([[r0.x+r0.w+2,ya],[xo,ya],[xo,yb],[r2.x+r2.w+2,yb]]); }
+  // box 1's arrow leaves its right side low down and bends down to a diamond to its right, so it never runs behind box 3 or box 0
+  const s1=[r1.x+r1.w+4,r1.y+r1.h*.7], t1=nearest(r1,s1,p=>p[0]>r1.x+r1.w+12);
   arrow(s1,t1,10,[t1[0],s1[1]]); arrow(exitPt(r2,nearest(r2)),nearest(r2));
   if(picked.size){
-    b3.style.left=r1.x+'px';
     const r3=rect(b3), x=r3.x+r3.w/2;
     // the flow-chart link from box 1 down to box 3
     el('path',{class:'link',d:`M${x},${r1.y+r1.h+2}L${x},${r3.y-2}`},lines);
@@ -1887,6 +1912,8 @@ function layoutHelp(){
     arrow(from,[hc[0]-(hc[0]-from[0])/L*rr,hc[1]-(hc[1]-from[1])/L*rr],0);
   }
 }
+// tapping box 1 or 2 follows that branch of the flow chart
+['hb1','hb2'].forEach((id,k)=>document.getElementById(id).addEventListener('click',e=>{e.stopPropagation();choice=k?'scales':'sight';layoutHelp();}));
 new MutationObserver(layoutHelp).observe(document.body,{attributes:true,attributeFilter:['class']});
 addEventListener('resize',layoutHelp);
 draw(cur);
