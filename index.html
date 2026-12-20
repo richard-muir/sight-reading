@@ -149,6 +149,8 @@
   body.view-home #tourBox, body.view-home #tourLines { display:none; }
   @media (max-width: 760px) { #tourBox { max-width:230px; font-size:16px; } }
   @media (max-width: 760px) { #helpBtn { top:12px; right:10px; width:72px; height:46px; font-size:27px; } }
+  /* on a phone, the star menu's Help Button is a little smaller and square (the Exercise Pages keep theirs as above) */
+  @media (max-width: 760px) { body.view-home #helpBtn { width:42px; height:42px; font-size:24px; } }
   /* ---------- Petrol blue and brass: each area is a panel of an old instrument ---------- */
   body:not(.view-home) { background:#061c22 radial-gradient(ellipse at 50% 0%, #134551 0%, #0b2f37 45%, #061c22 100%) fixed; color:#e8dcc0; }
   #app header h1 { font-family:"Fell",Georgia,serif; font-weight:400; font-size:32px; letter-spacing:1.5px; color:#d8bd7e; text-shadow:0 1px 0 #000, 0 0 12px rgba(200,171,108,.25); }
@@ -1809,7 +1811,7 @@ svg.addEventListener('click',reset);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('view-home'))reset();});
 
 // ---- Help Boxes on the star (while the Help Button is on) ----
-// Before zooming: box 1 (top right, sight reading) and box 2 (bottom left, scales), each with an arrow to the
+// Before zooming: box 1 (top left, sight reading) and box 2 (bottom right, scales), each with an arrow to the
 // nearest diamond. Once a key is picked, box 3 appears under box 1, joined to it, with an arrow to the centre button.
 // Zoomed in on a diamond: only box 4, to its left, with arrows to the top and bottom halves. Nothing shows mid-animation.
 function layoutHelp(){
@@ -1852,14 +1854,29 @@ function layoutHelp(){
     return;
   }
   const [b1,b2,b3]=boxes;
-  b1.style.left=(sr.width-M-b1.offsetWidth)+'px'; b1.style.top=M+'px';
-  b2.style.left=M+'px'; b2.style.top=(sr.height-M-b2.offsetHeight)+'px';
+  b1.style.top=M+'px'; b2.style.top=(sr.height-M-b2.offsetHeight)+'px'; b3.style.top=(M+b1.offsetHeight+34)+'px';
+  // Sight reading boxes (1 and 3) on the left, the scales box (2) at the bottom right.
+  // On a wide screen they come in from the corners until they sit a little way over the star's rim.
+  let x1=M, x2=sr.width-M-b2.offsetWidth;
+  if(sr.width>760){
+    const ring=document.getElementById('star').getBoundingClientRect(), cx=ring.left+ring.width/2-sr.left, cy=ring.top+ring.height/2-sr.top, Rr=ring.width/2, OVER=28;
+    // how far across the rim a box's inner side reaches, at the box's point nearest the centre
+    const rimX=(top,h,side)=>{const y=Math.min(Math.max(cy,top),top+h),dy=y-cy;return Math.abs(dy)<Rr?cx+side*Math.sqrt(Rr*Rr-dy*dy):null;};
+    // box 3 counts even before it shows, so box 1 doesn't shift sideways when a key is picked
+    const hid=!b3.classList.contains('show'); if(hid){b3.style.visibility='hidden';b3.classList.add('show');}
+    const t3=b3.offsetTop, h3=b3.offsetHeight; if(hid){b3.classList.remove('show');b3.style.visibility='';}
+    const lefts=[[b1.offsetTop,b1.offsetHeight],[t3,h3]]
+      .map(([t,h])=>rimX(t,h,-1)).filter(v=>v!==null).map(v=>v+OVER-b1.offsetWidth);
+    if(lefts.length) x1=Math.max(M,Math.min(...lefts));
+    const e2=rimX(b2.offsetTop,b2.offsetHeight,1); if(e2!==null) x2=Math.min(x2,Math.max(M,e2-OVER));
+  }
+  b1.style.left=x1+'px'; b2.style.left=x2+'px';
   const r1=rect(b1), r2=rect(b2);
-  // box 1's arrow leaves its left side and bends down to a diamond to its left, so it never runs behind box 3
-  const s1=[r1.x-4,r1.y+r1.h/2], t1=nearest(r1,s1,p=>p[0]<r1.x-12);
+  // box 1's arrow leaves its right side and bends down to a diamond to its right, so it never runs behind box 3
+  const s1=[r1.x+r1.w+4,r1.y+r1.h/2], t1=nearest(r1,s1,p=>p[0]>r1.x+r1.w+12);
   arrow(s1,t1,10,[t1[0],s1[1]]); arrow(exitPt(r2,nearest(r2)),nearest(r2));
   if(picked.size){
-    b3.style.left=(sr.width-M-b3.offsetWidth)+'px'; b3.style.top=(r1.y+r1.h+34)+'px';
+    b3.style.left=r1.x+'px';
     const r3=rect(b3), x=r3.x+r3.w/2;
     // the flow-chart link from box 1 down to box 3
     el('path',{class:'link',d:`M${x},${r1.y+r1.h+2}L${x},${r3.y-2}`},lines);
