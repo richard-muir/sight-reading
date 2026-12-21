@@ -1954,9 +1954,20 @@ function layoutHelp(){
   else { const xo=sr.width-3, ya=r0.y+r0.h/2, yb=r2.y+r2.h/2;           // round the outside, clear of the star
     link([[r0.x+r0.w+2,ya],[xo,ya],[xo,yb],[r2.x+r2.w+2,yb]]); }
   // box 1's arrow leaves its right side low down and bends down to a diamond to its right, so it never runs behind box 3 or box 0
-  const s1=[r1.x+r1.w+4,r1.y+r1.h*.7], t1=nearest(r1,s1,p=>p[0]>r1.x+r1.w+12);
-  if(s1on) arrow(s1,t1,10,[t1[0],s1[1]]);
-  if(s2on) arrow(exitPt(r2,nearest(r2)),nearest(r2));
+  // the two diamonds nearest a point (optionally only those passing a test), the higher one first
+  const nearest2=(c,ok=()=>true)=>{const ps=items.map((_,i)=>pt(i,R*.72)).filter(ok);
+    return ps.sort((a,b)=>Math.hypot(a[0]-c[0],a[1]-c[1])-Math.hypot(b[0]-c[0],b[1]-c[1])).slice(0,2).sort((a,b)=>a[1]-b[1]);};
+  // only the chosen box points at the star: two arrows, to two diamonds
+  if(s1on&&choice==='sight'){
+    // on a phone the question box sits beside this one: the arrows leave low down, pass under it, and drop to diamonds below it
+    const c=wide?[r1.x+r1.w,r1.y+r1.h/2]:[r1.x+r1.w,r1.y+r1.h], [ta,tb]=nearest2(c,wide?p=>p[0]>r1.x+r1.w+12:p=>p[0]>r1.x+r1.w+12&&p[1]>r0.y+r0.h+20);
+    const sa=wide?[r1.x+r1.w+4,r1.y+r1.h*.3]:[r1.x+r1.w+4,Math.max(r0.y+r0.h+10,r1.y+r1.h-26)], sb=wide?[r1.x+r1.w+4,r1.y+r1.h*.7]:[r1.x+r1.w+4,r1.y+r1.h-10];
+    arrow(sa,ta,10,[ta[0],sa[1]]); arrow(sb,tb,10,[tb[0],sb[1]]);
+  }
+  if(s2on&&choice==='scales'){
+    const c=[r2.x+r2.w/2,r2.y+r2.h/2];
+    nearest2(c,p=>p[1]<r2.y-12).forEach(t=>arrow(exitPt(r2,t),t));
+  }
   if(s3on){
     const r3=rect(b3), x=r3.x+r3.w/2;
     // the flow-chart link from box 1 down to box 3
