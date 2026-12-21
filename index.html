@@ -242,6 +242,15 @@
   #app .pitch-card .level { grid-area:level; }
   #app .pitch-card .verdict { grid-area:verdict; }
   @media (max-width: 760px) { #app .pitch-card .tuner { display:none; } }
+  /* the Scales and Arpeggios page, kept clean: no sharps/flats line, no title over the staff, no note count, no
+     microphone messages or instructions; the pitch meter runs the full width of its panel */
+  body.mode-scales #app #khSig, body.mode-scales #app #exTitle, body.mode-scales #app #score,
+  body.mode-scales #app #heardSub, body.mode-scales #app #verdict, body.mode-scales #app .mini-tuner .mt-sub,
+  body.mode-scales #app #mtVerdict, body.mode-scales #app .info-card .help { display:none; }
+  body.mode-scales #app .pitch-card .tuner { grid-template-columns:1fr; grid-template-areas:"heard" "meter" "scale" "level"; }
+  body.mode-scales #app .pitch-card .heard { align-self:start; }
+  body.mode-scales #app .mini-tuner .row { flex-wrap:wrap; gap:4px 10px; }
+  body.mode-scales #app .mini-tuner .meter { flex-basis:100%; }
   #app .heard .val, #app .mini-tuner .mt-note { color:#e6cf92; font-family:"Fell",Georgia,serif; }
   #app .heard .sub, #app .mini-tuner .mt-sub, #app .meter-scale { color:#a8a07f; }
   #app .meter { border:2px solid #8f7646; box-shadow: inset 0 2px 6px rgba(0,0,0,.35), 0 0 0 1px #3d2e14; }
