@@ -246,15 +246,14 @@
   #app .pitch-card .level { grid-area:level; }
   #app .pitch-card .verdict { grid-area:verdict; }
   @media (max-width: 760px) { #app .pitch-card .tuner { display:none; } }
-  /* the Scales and Arpeggios page, kept clean: no sharps/flats line, no title over the staff, no note count, no
-     microphone messages or instructions; the pitch meter runs the full width of its panel */
-  body.mode-scales #app #khSig, body.mode-scales #app #exTitle, body.mode-scales #app #score,
-  body.mode-scales #app #heardSub, body.mode-scales #app #verdict, body.mode-scales #app .mini-tuner .mt-sub,
-  body.mode-scales #app #mtVerdict, body.mode-scales #app .info-card .help { display:none; }
-  body.mode-scales #app .pitch-card .tuner { grid-template-columns:1fr; grid-template-areas:"heard" "meter" "scale" "level"; }
-  body.mode-scales #app .pitch-card .heard { align-self:start; }
-  body.mode-scales #app .mini-tuner .row { flex-wrap:wrap; gap:4px 10px; }
-  body.mode-scales #app .mini-tuner .meter { flex-basis:100%; }
+  /* both Exercise Pages, kept clean: no microphone messages or instructions; the pitch meter runs the full width of its panel */
+  #app #heardSub, #app #verdict, #app .mini-tuner .mt-sub, #app #mtVerdict, #app .info-card .help { display:none; }
+  #app .pitch-card .tuner { grid-template-columns:1fr; grid-template-areas:"heard" "meter" "scale" "level"; }
+  #app .pitch-card .heard { align-self:start; }
+  #app .mini-tuner .row { flex-wrap:wrap; gap:4px 10px; }
+  #app .mini-tuner .meter { flex-basis:100%; }
+  /* and on the Scales and Arpeggios page: no sharps/flats line, no title over the staff, no note count */
+  body.mode-scales #app #khSig, body.mode-scales #app #exTitle, body.mode-scales #app #score { display:none; }
   #app .heard .val, #app .mini-tuner .mt-note { color:#e6cf92; font-family:"Fell",Georgia,serif; }
   #app .heard .sub, #app .mini-tuner .mt-sub, #app .meter-scale { color:#a8a07f; }
   #app .meter { border:2px solid #8f7646; box-shadow: inset 0 2px 6px rgba(0,0,0,.35), 0 0 0 1px #3d2e14; }
@@ -281,6 +280,11 @@
   #app .kh-keys { flex:1; min-width:220px; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0; align-items:baseline; font-family:"Fell",Georgia,serif; }
   #app .kh-keys dt { color:#a8a07f; font-style:italic; font-size:18px; }
   #app .kh-keys dd { margin:0; color:#f0e4c4; font-size:20px; }
+  #app .kh-keysline { font-style:normal !important; }
+  #app .kh-keysline #starKeys { color:#f0e4c4; font-size:20px; }
+  #app .cur-key { display:flex; align-items:center; gap:14px; margin:0 0 12px; }
+  #app .cur-key .kh-sig svg { height:56px; }
+  #app .cur-key #thisKey { font-family:"Fell",Georgia,serif; font-size:24px; color:#e6cf92; text-shadow:0 1px 0 #000, 0 0 12px rgba(230,207,146,.25); }
   #app .kh-keys dd.this { color:#e6cf92; font-size:24px; text-shadow:0 1px 0 #000, 0 0 12px rgba(230,207,146,.25); }
   #app .gone { display:none !important; }
   @media (max-width: 760px) {
@@ -291,6 +295,7 @@
     #app .keyhead { gap:12px 16px; }
     #app .kh-text h2 { font-size:32px; }
     #app .kh-sig svg { height:58px; }
+    #app .cur-key .kh-sig svg { height:46px; } #app .cur-key #thisKey { font-size:20px; } #app .kh-keysline #starKeys { font-size:17px; }
     #app .kh-keys { min-width:0; flex-basis:100%; }
     #app .kh-keys dt { font-size:15px; } #app .kh-keys dd { font-size:17px; } #app .kh-keys dd.this { font-size:20px; }
     #app .kh-text { min-width:0; }
@@ -447,14 +452,9 @@
     </div>
   </div>
 
-  <!-- Sight Reading page: title, the keys picked on the star, and the key of this exercise -->
+  <!-- Sight Reading page: the title and the keys picked on the star (this exercise's key is shown with the staff) -->
   <div class="card keyhead sight-ctl">
-    <div class="kh-sig"><svg id="sigStaffSR" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div>
-    <div class="kh-text sr"><h2>Sight Reading</h2></div>
-    <dl class="kh-keys">
-      <dt>Keys used:</dt><dd id="starKeys"></dd>
-      <dt>Current key:</dt><dd id="thisKey" class="this"></dd>
-    </dl>
+    <div class="kh-text sr"><h2>Sight Reading</h2><p class="kh-keysline">Keys: <span id="starKeys"></span></p></div>
   </div>
 
   <div id="settingsPop" class="pop" hidden>
@@ -509,6 +509,8 @@
 
   <div class="card">
     <p class="ex-title scale-ctl" id="exTitle"></p>
+    <!-- Sight Reading: this exercise's key, as a key signature and its name -->
+    <div class="cur-key sight-ctl"><div class="kh-sig"><svg id="sigStaffSR" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div><span id="thisKey" class="this"></span></div>
     <div class="staff-scroll"><svg id="staff" xmlns="http://www.w3.org/2000/svg"></svg></div>
     <div class="transport">
       <button id="prevBtn" title="Previous note (←)">◀ Prev</button>
