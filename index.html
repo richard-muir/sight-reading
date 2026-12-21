@@ -169,12 +169,16 @@
   #app #settingsClose { width:38px; height:34px; padding:0; justify-content:center; font-size:18px; }
   /* the Names button: bright brass when on, darker when off */
   #app .staff-scroll { position:relative; }
-  #app .hintbtn { display:block; position:absolute; z-index:2; width:136px; height:32px; padding:2px 8px; text-align:left; line-height:1.1; border-radius:5px;
+  /* NOTE and FINGER: small brass buttons. Lit up = on, dark = off, in between = hide until played */
+  #app .hintbtn { position:absolute; z-index:2; width:66px; height:24px; padding:0; justify-content:center; font-size:11.5px; letter-spacing:.08em; border-radius:5px;
     box-shadow: inset 0 1px 0 rgba(255,246,215,.7), 0 1px 0 #3a2b12, 0 2px 3px rgba(0,0,0,.35); }
-  #app .hintbtn .hb-l { display:block; font-size:12px; }
-  #app .hintbtn .hb-v { display:block; font-size:10.5px; font-family:Georgia,serif; font-weight:700; letter-spacing:.01em; white-space:nowrap; }
-  #app .hintbtn[data-mode="off"] { filter:brightness(.62) saturate(.75); }
-  #app .hintbtn[data-mode="hide"] { filter:brightness(.82) saturate(.85); }
+  #app .hintbtn[data-mode="on"] { background:linear-gradient(#fff0c2 0%,#e8c97f 50%,#bf9a52 100%); box-shadow: inset 0 1px 0 #fff8e0, 0 1px 0 #3a2b12, 0 0 10px rgba(245,215,135,.55); }
+  #app .hintbtn[data-mode="hide"] { filter:brightness(.78) saturate(.8); }
+  #app .hintbtn[data-mode="off"] { filter:brightness(.5) saturate(.6); color:#0d0904; }
+  /* the little label saying what a NOTE / FINGER button is set to: on hover, and for a moment after a tap */
+  #app .hint-tip { position:absolute; z-index:3; display:none; padding:3px 9px; border-radius:5px; white-space:nowrap; pointer-events:none;
+    background:#1f1508; color:#f3e3b3; font-family:"Fell",Georgia,serif; font-size:13px; box-shadow:0 2px 6px rgba(0,0,0,.4); }
+  #app .hint-tip.show { display:block; }
   @media (max-width: 760px) { #app .pop { padding-top:68px; } }
   /* on a phone, the star menu's Help Button is a little smaller and square (the Exercise Pages keep theirs as above) */
   @media (max-width: 760px) { body.view-home #helpBtn { width:42px; height:42px; font-size:24px; } }
@@ -505,8 +509,9 @@
     <div class="cur-key sight-ctl"><div class="kh-sig"><svg id="sigStaffSR" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div><span id="thisKey" class="this"></span></div>
     <div class="staff-scroll"><svg id="staff" xmlns="http://www.w3.org/2000/svg"></svg>
       <!-- under the key signature, level with their rows: each cycles on, off, hide until played -->
-      <button type="button" class="hintbtn" id="namesBtn" title="Note names under the staff: on, off, or hidden until played (N)"><span class="hb-l">Note names:</span><span class="hb-v"></span></button>
-      <button type="button" class="hintbtn" id="fingersBtn" title="Fingers under the staff: on, off, or hidden until played (F)"><span class="hb-l">Fingers:</span><span class="hb-v"></span></button>
+      <button type="button" class="hintbtn" id="namesBtn" data-what="Note names" aria-label="Note names">NOTE</button>
+      <button type="button" class="hintbtn" id="fingersBtn" data-what="Fingers" aria-label="Fingers">FINGER</button>
+      <div class="hint-tip" id="hintTip" role="status" aria-live="polite"></div>
     </div>
     <!-- the pitch meter: one line under the staff, its label then the meter -->
     <div class="pitch-row">
@@ -928,7 +933,7 @@ function renderStaff() {
   let firstX = barred ? timeX + 36 : timeX + 4;
   const n = state.notes.length;
   // the Note names / Fingers buttons sit at the left, under the key signature: make room for them, in screen pixels
-  const pxWide = svg.parentElement.clientWidth - 12 || 560, BTN_W = 136;
+  const pxWide = svg.parentElement.clientWidth - 12 || 560, BTN_W = 66;
   const scaleFor = w => Math.max(pxWide, barred ? 560 : Math.max(560, Math.round(w * 0.8))) / w;
   const lineW = fx => (n ? fx + 10 + (n - 1) * spacing + Math.floor((n - 1) / 4) * (barred ? 6 : 0) + spacing + 6 : fx + 40);
   for (let k = 0; k < 3; k++) firstX = Math.max(firstX, 8 + (BTN_W + 10) / scaleFor(lineW(firstX)) + 6);
@@ -944,11 +949,12 @@ function renderStaff() {
   const width = n ? xs[n - 1] + spacing + 6 : firstX + 40;
   const highest = Math.max(8, ...state.notes.map((nt, i) => nt.dia - CLEFS[clefs[i]].bottom));
   TOP = Math.max(50, highest * GAP / 2 - 28); BOTTOM = TOP + 4 * GAP;
-  const sc = scaleFor(width), ROW = Math.max(20, 36 / sc), PAD = Math.max(12, 22 / sc);   // the names and fingers rows, at least 36px apart on screen
+  const sc = scaleFor(width), ROW = Math.max(20, 30 / sc), PAD = Math.max(12, 18 / sc);   // the names and fingers rows, at least 30px apart on screen
   const height = 163 + (TOP - 50) + ROW + PAD, nameY = height - PAD - ROW, fingY = height - PAD;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   // long scale lines keep their notes a readable size and scroll sideways instead
   svg.style.minWidth = barred ? '' : Math.max(560, Math.round(width * 0.8)) + 'px';
+  svg.style.marginRight = '';
 
   // highlight current column
   if (n) {
@@ -1021,15 +1027,19 @@ function renderStaff() {
   el('line', { x1:width - 7, x2:width - 7, y1:TOP, y2:BOTTOM, stroke:'#3a3027', 'stroke-width':3.5 }, svg);
   // put the Note names and Fingers buttons level with their rows
   const k = svg.getBoundingClientRect().width / width || sc;
-  $('namesBtn').style.top = (4 + nameY * k - 4 - 16) + 'px';
-  $('fingersBtn').style.top = (4 + fingY * k - 4 - 16) + 'px';
+  $('namesBtn').style.top = (4 + nameY * k - 4 - 12) + 'px';
+  $('fingersBtn').style.top = (4 + fingY * k - 4 - 12) + 'px';
   $('namesBtn').style.left = $('fingersBtn').style.left = (6 + 8 * k) + 'px';
-  // keep the current note in view when the staff scrolls sideways (phones)
+  // keep the current note in view when the staff scrolls sideways (phones, and long scales)
   const box = svg.parentElement;
   if (n && box.scrollWidth > box.clientWidth) {
     const cx = xs[state.idx] * svg.clientWidth / width;
-    if (cx < box.scrollLeft + 40 || cx > box.scrollLeft + box.clientWidth - 40)
-      box.scrollTo({ left: cx - box.clientWidth / 2, behavior: 'smooth' });
+    // room after the last note, so the end of the line can still slide into the left half
+    svg.style.marginRight = Math.round(box.clientWidth * 0.45) + 'px';
+    // the note to play stays in the left half, so plenty of the line ahead is in view:
+    // once it passes the middle (or goes off the left), slide it back to about a fifth of the way across
+    if (cx < box.scrollLeft + 30 || cx > box.scrollLeft + box.clientWidth / 2)
+      box.scrollTo({ left: Math.max(0, cx - box.clientWidth * 0.2), behavior: 'smooth' });
   }
 }
 
@@ -1550,15 +1560,34 @@ const HINT_WORDS = { on:'ON', off:'OFF', hide:'HIDE UNTIL PLAYED' };
 function syncNamesBtn() {
   ['names', 'fingers'].forEach(kind => {
     const b = $(kind + 'Btn');
-    b.querySelector('.hb-v').textContent = HINT_WORDS[settings[kind]];
     b.dataset.mode = settings[kind];
+    b.setAttribute('aria-label', `${b.dataset.what}: ${HINT_WORDS[settings[kind]]}`);
   });
 }
+// the label beside a NOTE / FINGER button, e.g. "Note names: HIDE UNTIL PLAYED"
+let tipTimer = null, tipHover = null;
+function showTip(b, linger) {
+  const tip = $('hintTip'), kind = b.id === 'namesBtn' ? 'names' : 'fingers';
+  tip.textContent = `${b.dataset.what}: ${HINT_WORDS[settings[kind]]}`;
+  tip.style.left = (b.offsetLeft + b.offsetWidth + 8) + 'px';
+  tip.style.top = (b.offsetTop + b.offsetHeight / 2) + 'px';
+  tip.style.transform = 'translateY(-50%)';
+  tip.classList.add('show');
+  clearTimeout(tipTimer); tipTimer = null;
+  if (linger) tipTimer = setTimeout(() => { tipTimer = null; if (!tipHover) tip.classList.remove('show'); }, 2000);
+}
+['namesBtn', 'fingersBtn'].forEach(id => {
+  const b = $(id);
+  // hovering with a mouse (a tap on a phone just shows it for a moment after the change)
+  b.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse') return; tipHover = b; showTip(b, false); });
+  b.addEventListener('pointerleave', e => { if (e.pointerType !== 'mouse') return; tipHover = null; if (!tipTimer) $('hintTip').classList.remove('show'); });
+});
 function cycleHint(kind) {
   settings[kind] = { on:'off', off:'hide', hide:'on' }[settings[kind]];
   saveSettings();
   syncNamesBtn();
   render();
+  showTip($(kind + 'Btn'), true);
 }
 const toggleNames = () => cycleHint('names');
 $('namesBtn').addEventListener('click', toggleNames);

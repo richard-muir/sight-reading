@@ -51,9 +51,9 @@ async function run(name, contextOptions) {
   if (await page.isVisible('#testMode')) problems.push('the "Hide hints until played" box should be gone from Settings');
   await page.click('#settingsClose');
   // the Note names button under the staff cycles ON, OFF, HIDE UNTIL PLAYED
-  if (!/Note names:\s*ON/.test(await page.textContent('#namesBtn'))) problems.push('the Note names button should start at ON');
+  if (await page.getAttribute('#namesBtn', 'data-mode') !== 'on' || (await page.textContent('#namesBtn')).trim() !== 'NOTE') problems.push('the NOTE button should start on');
   await page.click('#namesBtn');
-  if (!/OFF/.test(await page.textContent('#namesBtn'))) problems.push('the Note names button did not switch to OFF');
+  if (await page.getAttribute('#namesBtn', 'data-mode') !== 'off' || !/Note names: OFF/.test(await page.textContent('#hintTip')) || !(await page.isVisible('#hintTip'))) problems.push('the NOTE button did not switch off and say so');
   if (await page.isVisible('#level')) problems.push('the ✕ did not close the Settings pop-up');
   if (!(await page.isVisible('#newBtn'))) problems.push('the New exercise button should sit with the staff, not in Settings');
   if (!/Pitch meter/i.test(await page.textContent('.pitch-row h3')) || !(await page.isVisible('.pitch-row .meter'))) problems.push('the Pitch meter line under the staff is missing');
@@ -62,7 +62,7 @@ async function run(name, contextOptions) {
   await page.reload();
   if (await nameCount() !== 0) problems.push('note names came back after a reload');
   await page.keyboard.press('n');
-  if (!/HIDE UNTIL PLAYED/.test(await page.textContent('#namesBtn')) || await nameCount() !== 0) problems.push('Note names did not move on to HIDE UNTIL PLAYED');
+  if (await page.getAttribute('#namesBtn', 'data-mode') !== 'hide' || await nameCount() !== 0) problems.push('Note names did not move on to HIDE UNTIL PLAYED');
   await page.keyboard.press('n');
   if (await nameCount() < notes) problems.push('the N key did not turn note names back on');
   // Fingers: off hides them, hide-until-played hides them (nothing played yet), then back on
