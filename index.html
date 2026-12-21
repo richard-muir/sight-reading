@@ -2052,15 +2052,31 @@ draw(cur);
     let left = aim ? aim[0] - bw * .8 : r.left + r.width / 2 - bw / 2;
     if (r.height > innerHeight * .6) left = r.right + 30 + bw < innerWidth ? r.right + 30 : r.left + 16;
     left = Math.max(8, Math.min(innerWidth - bw - 8, left));
+    // 'textEnd': the arrow points left, back along the text. The box sits to the right of the text's end if there is
+    // room; otherwise below it at the right, with the arrow rising and then turning left onto the text's end
+    let fixed = null;
+    if (aim) {
+      if (aim[0] + 56 + bw < innerWidth - 8) {
+        left = aim[0] + 56; top = Math.max(8, aim[1] - bh * .35);
+        const sy0 = Math.min(top + bh - 12, Math.max(top + 12, aim[1]));
+        fixed = [left - 4, sy0, (left - 4 + aim[0]) / 2, aim[1]];
+      } else {
+        left = innerWidth - bw - 8;
+        const sx0 = Math.min(left + bw - 18, Math.max(left + 18, aim[0] + 26));
+        fixed = [sx0, top - 4, sx0, aim[1]];
+      }
+    }
     box.style.left = (left + sx) + 'px'; box.style.top = (top + sy) + 'px';
     // the arrow: from the box's nearest edge to the nearest edge of the feature
     const bx = left + bw / 2, by = top + bh / 2;
     let tx = Math.max(r.left + 6, Math.min(r.right - 6, bx)), ty = Math.max(r.top + 4, Math.min(r.bottom - 4, by));
     if (aim) [tx, ty] = [aim[0] + 4, aim[1]];
     const k = Math.min(Math.abs((bw / 2 + 4) / ((tx - bx) || 1e-6)), Math.abs((bh / 2 + 4) / ((ty - by) || 1e-6)));
-    const x1 = bx + (tx - bx) * k, y1 = by + (ty - by) * k;
-    const L = Math.hypot(tx - x1, ty - y1) || 1, ux = (tx - x1) / L, uy = (ty - y1) / L, ex = tx - ux * 6, ey = ty - uy * 6;
-    const mx = (x1 + ex) / 2 + (ey - y1) * .15, my = (y1 + ey) / 2 - (ex - x1) * .15;
+    let x1 = bx + (tx - bx) * k, y1 = by + (ty - by) * k;
+    if (fixed) [x1, y1] = fixed;
+    const L = Math.hypot(tx - x1, ty - y1) || 1, ux = (tx - x1) / L, uy = (ty - y1) / L;
+    let ex = tx - ux * 6, ey = ty - uy * 6, mx = (x1 + ex) / 2 + (ey - y1) * .15, my = (y1 + ey) / 2 - (ex - x1) * .15;
+    if (fixed) { mx = fixed[2]; my = fixed[3]; ex = tx + 6; ey = ty; }   // arrives travelling left
     lines.setAttribute('width', document.documentElement.scrollWidth); lines.setAttribute('height', document.documentElement.scrollHeight);
     const d = `M${x1 + sx},${y1 + sy}Q${mx + sx},${my + sy} ${ex + sx},${ey + sy}`;
     const mk = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); lines.appendChild(e); return e; };
