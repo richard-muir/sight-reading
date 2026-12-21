@@ -39,16 +39,21 @@ async function run(name, contextOptions) {
   if (notes < 8) problems.push(`expected at least 8 notes on the staff, found ${notes}`);
 
   // note names: on by default, the Names button hides them, and the choice survives a reload
-  const nameCount = () => page.locator('#staff .note-g text').count();
+  const nameCount = () => page.locator('#staff .note-g text.nm').count();
+  const fingCount = () => page.locator('#staff .note-g text.fg').count();
   const namesBefore = await nameCount();
   if (namesBefore < notes) problems.push(`expected a name under each note, found ${namesBefore}`);
-  // the Names button lives in the Settings pop-up, which the gear opens and the ✕ closes
-  if (await page.isVisible('#namesBtn')) problems.push('the Settings pop-up should start closed');
+  if (await fingCount() < notes) problems.push(`expected a finger under each note, found ${await fingCount()}`);
+  // the Settings pop-up: the gear opens it and the ✕ closes it
+  if (await page.isVisible('#level')) problems.push('the Settings pop-up should start closed');
   await page.click('#settingsBtn');
   if (!(await page.isVisible('#level'))) problems.push('the Settings button did not open the control panel');
-  await page.click('#namesBtn');
-  if (await page.getAttribute('#namesBtn', 'aria-pressed') !== 'false') problems.push('the Names button did not switch off');
+  if (await page.isVisible('#testMode')) problems.push('the "Hide hints until played" box should be gone from Settings');
   await page.click('#settingsClose');
+  // the Note names button under the staff cycles ON, OFF, HIDE UNTIL PLAYED
+  if (!/Note names:\s*ON/.test(await page.textContent('#namesBtn'))) problems.push('the Note names button should start at ON');
+  await page.click('#namesBtn');
+  if (!/OFF/.test(await page.textContent('#namesBtn'))) problems.push('the Note names button did not switch to OFF');
   if (await page.isVisible('#level')) problems.push('the ✕ did not close the Settings pop-up');
   if (!(await page.isVisible('#newBtn'))) problems.push('the New exercise button should sit with the staff, not in Settings');
   if (!/Pitch meter/i.test(await page.textContent('.pitch-row h3')) || !(await page.isVisible('.pitch-row .meter'))) problems.push('the Pitch meter line under the staff is missing');
@@ -57,7 +62,18 @@ async function run(name, contextOptions) {
   await page.reload();
   if (await nameCount() !== 0) problems.push('note names came back after a reload');
   await page.keyboard.press('n');
+  if (!/HIDE UNTIL PLAYED/.test(await page.textContent('#namesBtn')) || await nameCount() !== 0) problems.push('Note names did not move on to HIDE UNTIL PLAYED');
+  await page.keyboard.press('n');
   if (await nameCount() < notes) problems.push('the N key did not turn note names back on');
+  // Fingers: off hides them, hide-until-played hides them (nothing played yet), then back on
+  await page.click('#fingersBtn');
+  if (await fingCount() !== 0) problems.push('fingers still showing with Fingers OFF');
+  await page.click('#fingersBtn');
+  if (await fingCount() !== 0 || (await page.textContent('#fFinger')).trim() !== '?') problems.push('fingers showing before playing with HIDE UNTIL PLAYED');
+  await page.click('#revealBtn');
+  if (await fingCount() !== 1) problems.push('Reveal did not show the current note\'s finger');
+  await page.click('#fingersBtn');
+  if (await fingCount() < notes) problems.push('the Fingers button did not come back round to ON');
 
   await page.click('#micBtn');
   await page.waitForTimeout(300);

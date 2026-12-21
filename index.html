@@ -168,7 +168,13 @@
   #app .pop-head h3 { margin:0; font-family:"Fell",Georgia,serif; font-weight:400; font-size:22px; letter-spacing:.12em; color:#2a1c0c; text-shadow:0 1px 0 rgba(255,244,210,.55); }
   #app #settingsClose { width:38px; height:34px; padding:0; justify-content:center; font-size:18px; }
   /* the Names button: bright brass when on, darker when off */
-  #app #namesBtn[aria-pressed="false"] { filter:brightness(.62) saturate(.75); }
+  #app .staff-scroll { position:relative; }
+  #app .hintbtn { display:block; position:absolute; z-index:2; width:136px; height:32px; padding:2px 8px; text-align:left; line-height:1.1; border-radius:5px;
+    box-shadow: inset 0 1px 0 rgba(255,246,215,.7), 0 1px 0 #3a2b12, 0 2px 3px rgba(0,0,0,.35); }
+  #app .hintbtn .hb-l { display:block; font-size:12px; }
+  #app .hintbtn .hb-v { display:block; font-size:10.5px; font-family:Georgia,serif; font-weight:700; letter-spacing:.01em; white-space:nowrap; }
+  #app .hintbtn[data-mode="off"] { filter:brightness(.62) saturate(.75); }
+  #app .hintbtn[data-mode="hide"] { filter:brightness(.82) saturate(.85); }
   @media (max-width: 760px) { #app .pop { padding-top:68px; } }
   /* on a phone, the star menu's Help Button is a little smaller and square (the Exercise Pages keep theirs as above) */
   @media (max-width: 760px) { body.view-home #helpBtn { width:42px; height:42px; font-size:24px; } }
@@ -490,8 +496,6 @@
     <label>A4 =
       <input id="a4" type="number" min="400" max="460" value="440">
     </label>
-    <label class="check"><input id="testMode" type="checkbox"> Hide hints until played</label>
-    <button id="namesBtn" title="Show or hide the note names under the staff (N)" aria-pressed="true">Names: on</button>
   </div>
   </div>
 
@@ -499,7 +503,11 @@
     <p class="ex-title scale-ctl" id="exTitle"></p>
     <!-- Sight Reading: this exercise's key, as a key signature and its name -->
     <div class="cur-key sight-ctl"><div class="kh-sig"><svg id="sigStaffSR" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div><span id="thisKey" class="this"></span></div>
-    <div class="staff-scroll"><svg id="staff" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <div class="staff-scroll"><svg id="staff" xmlns="http://www.w3.org/2000/svg"></svg>
+      <!-- under the key signature, level with their rows: each cycles on, off, hide until played -->
+      <button type="button" class="hintbtn" id="namesBtn" title="Note names under the staff: on, off, or hidden until played (N)"><span class="hb-l">Note names:</span><span class="hb-v"></span></button>
+      <button type="button" class="hintbtn" id="fingersBtn" title="Fingers under the staff: on, off, or hidden until played (F)"><span class="hb-l">Fingers:</span><span class="hb-v"></span></button>
+    </div>
     <!-- the pitch meter: one line under the staff, its label then the meter -->
     <div class="pitch-row">
       <h3>Pitch meter</h3>
@@ -848,9 +856,13 @@ function startLine(key, notes, clefs) {
 }
 
 // ---------- State & settings ----------
-const DEFAULTS = { tab:'sight', scKey:'C', scType:'scale', scMinor:'harmonic', scOct:2, level:'all1', key:'C', length:12, style:'step', bpm:72, tol:25, a4:440, showNames:true, testMode:false };
+const DEFAULTS = { tab:'sight', scKey:'C', scType:'scale', scMinor:'harmonic', scOct:2, level:'all1', key:'C', length:12, style:'step', bpm:72, tol:25, a4:440, names:'on', fingers:'on' };
 let settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('celloSR') || '{}')); } catch (e) {}
+// older saved settings had a Names on/off button and a "hide hints until played" tick box
+if (!['on', 'off', 'hide'].includes(settings.names)) settings.names = settings.showNames === false ? 'off' : settings.testMode ? 'hide' : 'on';
+if (!['on', 'off', 'hide'].includes(settings.fingers)) settings.fingers = settings.testMode ? 'hide' : 'on';
+delete settings.showNames; delete settings.testMode;
 function saveSettings() { try { localStorage.setItem('celloSR', JSON.stringify(settings)); } catch (e) {} }
 
 const state = { notes:[], fings:[], status:[], missed:[], revealed:[], idx:0, key:KEYS[0], clef:'bass', clefs:[], startTime:null, finished:false };
@@ -864,8 +876,10 @@ function el(tag, attrs = {}, parent) {
   return e;
 }
 
-function hintsVisible(i = state.idx) {
-  return !settings.testMode || state.status[i] !== 'pending' || state.revealed[i];
+// Note names and fingers are each on, off, or hidden until that note has been played (or revealed)
+function shown(kind, i = state.idx) {
+  const m = settings[kind];
+  return m === 'on' || (m === 'hide' && (state.status[i] !== 'pending' || state.revealed[i]));
 }
 
 // ---------- Staff rendering ----------
@@ -910,8 +924,14 @@ function renderStaff() {
   const nAcc = state.key.sharps + state.key.flats;
   // Scales are written without a time signature or bar lines; sight-reading lines are in 4/4.
   const barred = settings.tab !== 'scales';
-  const keyX = 52, timeX = keyX + nAcc * 10 + 8, firstX = barred ? timeX + 36 : timeX + 4, spacing = 46;
+  const keyX = 52, timeX = keyX + nAcc * 10 + 8, spacing = 46;
+  let firstX = barred ? timeX + 36 : timeX + 4;
   const n = state.notes.length;
+  // the Note names / Fingers buttons sit at the left, under the key signature: make room for them, in screen pixels
+  const pxWide = svg.parentElement.clientWidth - 12 || 560, BTN_W = 136;
+  const scaleFor = w => Math.max(pxWide, barred ? 560 : Math.max(560, Math.round(w * 0.8))) / w;
+  const lineW = fx => (n ? fx + 10 + (n - 1) * spacing + Math.floor((n - 1) / 4) * (barred ? 6 : 0) + spacing + 6 : fx + 40);
+  for (let k = 0; k < 3; k++) firstX = Math.max(firstX, 8 + (BTN_W + 10) / scaleFor(lineW(firstX)) + 6);
   const clefs = state.notes.map((_, i) => state.clefs[i] || state.clef);
   // note positions, leaving room for any clef change
   const xs = [], clefChanges = [];
@@ -924,7 +944,8 @@ function renderStaff() {
   const width = n ? xs[n - 1] + spacing + 6 : firstX + 40;
   const highest = Math.max(8, ...state.notes.map((nt, i) => nt.dia - CLEFS[clefs[i]].bottom));
   TOP = Math.max(50, highest * GAP / 2 - 28); BOTTOM = TOP + 4 * GAP;
-  const height = 175 + (TOP - 50);
+  const sc = scaleFor(width), ROW = Math.max(20, 36 / sc), PAD = Math.max(12, 22 / sc);   // the names and fingers rows, at least 36px apart on screen
+  const height = 163 + (TOP - 50) + ROW + PAD, nameY = height - PAD - ROW, fingY = height - PAD;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   // long scale lines keep their notes a readable size and scroll sideways instead
   svg.style.minWidth = barred ? '' : Math.max(560, Math.round(width * 0.8)) + 'px';
@@ -977,9 +998,15 @@ function renderStaff() {
     if (s >= 4) el('line', { x1:x - 5.8, x2:x - 5.8, y1:y + 1.5, y2:Math.max(y + 34, BOTTOM - 4 * GAP / 2), stroke:color, 'stroke-width':1.4 }, g);
     else el('line', { x1:x + 5.8, x2:x + 5.8, y1:y - 1.5, y2:Math.min(y - 34, BOTTOM - 4 * GAP / 2), stroke:color, 'stroke-width':1.4 }, g);
     // name under the staff
-    if (settings.showNames && hintsVisible(i)) {
-      const t = el('text', { x, y:height - 12, 'text-anchor':'middle', 'font-size':13, fill:color, 'font-weight': i === state.idx ? 700 : 400 }, g);
+    if (shown('names', i)) {
+      const t = el('text', { class:'nm', x, y:nameY, 'text-anchor':'middle', 'font-size':13, fill:color, 'font-weight': i === state.idx ? 700 : 400 }, g);
       t.textContent = noteName(note, false);
+    }
+    // finger under the name (0 for an open string)
+    const fg = state.fings[i];
+    if (fg && shown('fingers', i)) {
+      const t = el('text', { class:'fg', x, y:fingY, 'text-anchor':'middle', 'font-size':13, fill:color, 'font-weight': i === state.idx ? 700 : 400 }, g);
+      t.textContent = fg.finger;
     }
     // barline after every 4th note
     if (barred && (i + 1) % 4 === 0 && i < n - 1) {
@@ -992,6 +1019,11 @@ function renderStaff() {
   // final double bar
   el('line', { x1:width - 12, x2:width - 12, y1:TOP, y2:BOTTOM, stroke:'#3a3027', 'stroke-width':1 }, svg);
   el('line', { x1:width - 7, x2:width - 7, y1:TOP, y2:BOTTOM, stroke:'#3a3027', 'stroke-width':3.5 }, svg);
+  // put the Note names and Fingers buttons level with their rows
+  const k = svg.getBoundingClientRect().width / width || sc;
+  $('namesBtn').style.top = (4 + nameY * k - 4 - 16) + 'px';
+  $('fingersBtn').style.top = (4 + fingY * k - 4 - 16) + 'px';
+  $('namesBtn').style.left = $('fingersBtn').style.left = (6 + 8 * k) + 'px';
   // keep the current note in view when the staff scrolls sideways (phones)
   const box = svg.parentElement;
   if (n && box.scrollWidth > box.clientWidth) {
@@ -1035,7 +1067,7 @@ function renderBoard() {
   });
 
   const f = state.fings[state.idx];
-  const show = hintsVisible();
+  const show = shown('fingers');
 
   // hand-frame band for the current position
   if (f && show && f.n > 0) {
@@ -1124,17 +1156,16 @@ $('board').addEventListener('pointerdown', ev => {
 // ---------- Info panel ----------
 function renderInfo() {
   const note = state.notes[state.idx], f = state.fings[state.idx];
-  const show = hintsVisible();
+  const show = shown('fingers'), showName = shown('names');
   const big = $('bigNote');
   if (!note) return;
-  const showName = show && settings.showNames;
   big.textContent = showName ? noteName(note) : '?';
   big.classList.toggle('hidden', !showName);
   $('fString').textContent = show ? `${STRINGS[f.si].name} string` : '?';
   $('fFinger').textContent = show ? (f.finger === '0' ? 'Open string (0)' : f.finger === 'T' ? 'Thumb' : `${f.finger}${f.ext ? ' — ' + f.ext : ''}`) : '?';
   $('fPos').textContent = show ? (f.n === 0 ? '—' : posName(f.base)) : '?';
-  $('fFreq').textContent = show ? `${midiToFreq(note.midi).toFixed(1)} Hz` : '?';
-  $('revealBtn').disabled = !settings.testMode || show;
+  $('fFreq').textContent = showName ? `${midiToFreq(note.midi).toFixed(1)} Hz` : '?';
+  $('revealBtn').disabled = (settings.names !== 'hide' || showName) && (settings.fingers !== 'hide' || show);
   renderScore();
 }
 function renderScore() {
@@ -1147,7 +1178,7 @@ function render() { renderStaff(); renderBoard(); renderInfo(); }
 function goTo(i) {
   state.idx = Math.max(0, Math.min(state.notes.length - 1, i));
   resetHold();
-  if (mic && !state.finished) setVerdict(hintsVisible() ? `Now play ${noteName(state.notes[state.idx])}.` : 'Now play the highlighted note.', '');
+  if (mic && !state.finished) setVerdict(shown('names') ? `Now play ${noteName(state.notes[state.idx])}.` : 'Now play the highlighted note.', '');
   render();
 }
 
@@ -1447,7 +1478,6 @@ function fillSelects() {
   $('tol').value = String(settings.tol);
   $('a4').value = settings.a4;
   syncNamesBtn();
-  $('testMode').checked = settings.testMode;
   syncKeyEnabled();
 }
 function showStarKeys() {
@@ -1487,18 +1517,23 @@ bind('style', 'style', String, true);
 bind('bpm', 'bpm', Number, false);
 bind('tol', 'tol', Number, false);
 bind('a4', 'a4', v => Math.max(400, Math.min(460, Number(v) || 440)), false);
+const HINT_WORDS = { on:'ON', off:'OFF', hide:'HIDE UNTIL PLAYED' };
 function syncNamesBtn() {
-  const b = $('namesBtn');
-  b.textContent = settings.showNames ? 'Names: on' : 'Names: off';
-  b.setAttribute('aria-pressed', String(settings.showNames));
+  ['names', 'fingers'].forEach(kind => {
+    const b = $(kind + 'Btn');
+    b.querySelector('.hb-v').textContent = HINT_WORDS[settings[kind]];
+    b.dataset.mode = settings[kind];
+  });
 }
-function toggleNames() {
-  settings.showNames = !settings.showNames;
+function cycleHint(kind) {
+  settings[kind] = { on:'off', off:'hide', hide:'on' }[settings[kind]];
   saveSettings();
   syncNamesBtn();
   render();
 }
+const toggleNames = () => cycleHint('names');
 $('namesBtn').addEventListener('click', toggleNames);
+$('fingersBtn').addEventListener('click', () => cycleHint('fingers'));
 // the Settings pop-up: the gear opens it; the ✕, Esc, or a tap outside the panel closes it
 function openSettings(open) {
   $('settingsPop').hidden = !open;
@@ -1510,7 +1545,6 @@ $('settingsClose').addEventListener('click', () => { openSettings(false); $('set
 $('settingsPop').addEventListener('click', e => { if (e.target === e.currentTarget) openSettings(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('settingsPop').hidden) openSettings(false); });
 addEventListener('hashchange', () => openSettings(false));
-bind('testMode', 'testMode', Boolean, false);
 
 // ---------- Tabs: Sight Reading / Scales and Arpeggios ----------
 function setTab(tab, regen = true) {
@@ -1546,6 +1580,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'p' || k === 'P') playAll();
   else if (k === 'r' || k === 'R') reveal();
   else if (k === 'n' || k === 'N') toggleNames();
+  else if (k === 'f' || k === 'F') cycleHint('fingers');
 });
 
 // ---------- Pages: the Circle of Fifths (home), Sight Reading, Scales and Arpeggios ----------
