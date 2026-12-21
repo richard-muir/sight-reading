@@ -51,7 +51,7 @@ async function run(name, contextOptions) {
   await page.click('#settingsClose');
   if (await page.isVisible('#level')) problems.push('the ✕ did not close the Settings pop-up');
   if (!(await page.isVisible('#newBtn'))) problems.push('the New exercise button should sit with the staff, not in Settings');
-  if (!/Pitch meter/i.test(await page.textContent('.pitch-card h3'))) problems.push('the Pitch meter panel is missing its label');
+  if (!/Pitch meter/i.test(await page.textContent('.pitch-row h3')) || !(await page.isVisible('.pitch-row .meter'))) problems.push('the Pitch meter line under the staff is missing');
   if (await nameCount() !== 0) problems.push('note names still showing after pressing Names');
   if ((await page.textContent('#bigNote')).trim() !== '?') problems.push('the Current note box still names the note with names off');
   await page.reload();

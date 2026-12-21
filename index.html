@@ -60,8 +60,6 @@
   .mini-tuner .verdict { margin-top: 8px; min-height: 0; padding: 8px 10px; font-size: 14px; }
   @media (max-width: 760px) {
     .lower { grid-template-columns: 1fr; }
-    .mini-tuner { display: block; }
-    .pitch-card .tuner { display: none; }
     .wrap { padding: 0 10px 24px; }
     header { padding: 14px 14px 2px; }
     header p { font-size: 13px; }
@@ -75,7 +73,7 @@
     #micBtn { order: 10; width: 100%; justify-content: center; }
   }
   #board { display: block; width: 100%; height: auto; max-height: 80vh; cursor: crosshair; user-select: none; }
-  .board-card h3, .info-card h3, .pitch-card h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+  .board-card h3, .info-card h3, .pitch-row h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
   .bignote { font-size: 64px; font-weight: 700; line-height: 1; margin: 6px 0 2px; font-family: Georgia, "Times New Roman", serif; }
   .bignote.hidden { color: #d6cab7; }
   .facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 10px 0 4px; }
@@ -228,7 +226,7 @@
   #app .ex-title .sub { color:#a8a07f; font-size:15px; }
   #app .score { color:#cdbb8e; font-family:"Fell",Georgia,serif; font-size:15px; }
   /* panel headings as small engraved brass name plates */
-  #app .board-card h3, #app .info-card h3, #app .pitch-card h3 { display:inline-block; margin:0 0 10px; padding:3px 12px 2px; color:#2a1c0c; font-family:"Fell",Georgia,serif; font-weight:400; font-size:14px; letter-spacing:.14em;
+  #app .board-card h3, #app .info-card h3, #app .pitch-row h3 { display:inline-block; margin:0 0 10px; padding:3px 12px 2px; color:#2a1c0c; font-family:"Fell",Georgia,serif; font-weight:400; font-size:14px; letter-spacing:.14em;
     background:linear-gradient(#e3ca8e,#b8994f); border:1px solid #4d3b1a; border-radius:3px; box-shadow: inset 0 1px 0 rgba(255,246,215,.6), 0 2px 3px rgba(0,0,0,.45); text-shadow:0 1px 0 rgba(255,244,210,.5); }
   /* the readouts */
   #app .bignote { color:#e6cf92; font-family:"Fell",Georgia,serif; font-weight:400; text-shadow:0 2px 0 #000, 0 0 16px rgba(230,207,146,.2); }
@@ -237,21 +235,11 @@
   #app .facts dd { color:#f0e4c4; }
   #app .tuner, #app .mini-tuner { border-top:1px solid rgba(200,171,108,.35); }
   /* the Pitch meter panel, directly under the staff: what it hears on the left, the meter on the right */
-  #app .pitch-card { margin-top:16px; }
-  #app .pitch-card .tuner, #app .pitch-card .mini-tuner { margin-top:0; padding-top:0; border-top:0; }
-  #app .pitch-card .tuner { display:grid; grid-template-columns:minmax(220px,1fr) 2fr; grid-template-areas:"heard meter" "verdict scale" "verdict level"; gap:0 24px; align-items:start; }
-  #app .pitch-card .heard { grid-area:heard; align-self:center; }
-  #app .pitch-card .meter { grid-area:meter; }
-  #app .pitch-card .meter-scale { grid-area:scale; }
-  #app .pitch-card .level { grid-area:level; }
-  #app .pitch-card .verdict { grid-area:verdict; }
-  @media (max-width: 760px) { #app .pitch-card .tuner { display:none; } }
-  /* both Exercise Pages, kept clean: no microphone messages or instructions; the pitch meter runs the full width of its panel */
-  #app #heardSub, #app #verdict, #app .mini-tuner .mt-sub, #app #mtVerdict, #app .info-card .help { display:none; }
-  #app .pitch-card .tuner { grid-template-columns:1fr; grid-template-areas:"heard" "meter" "scale" "level"; }
-  #app .pitch-card .heard { align-self:start; }
-  #app .mini-tuner .row { flex-wrap:wrap; gap:4px 10px; }
-  #app .mini-tuner .meter { flex-basis:100%; }
+  #app .pitch-row { display:flex; align-items:center; gap:14px; margin-top:12px; }
+  #app .pitch-row h3 { flex:none; margin:0; }
+  #app .pitch-row .meter { flex:1; margin:0; height:28px; }
+  /* both Exercise Pages, kept clean: no keyboard instructions under Current note */
+  #app .info-card .help { display:none; }
   /* and on the Scales and Arpeggios page: no sharps/flats line, no title over the staff, no note count */
   body.mode-scales #app #khSig, body.mode-scales #app #exTitle, body.mode-scales #app #score { display:none; }
   #app .heard .val, #app .mini-tuner .mt-note { color:#e6cf92; font-family:"Fell",Georgia,serif; }
@@ -512,6 +500,16 @@
     <!-- Sight Reading: this exercise's key, as a key signature and its name -->
     <div class="cur-key sight-ctl"><div class="kh-sig"><svg id="sigStaffSR" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div><span id="thisKey" class="this"></span></div>
     <div class="staff-scroll"><svg id="staff" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <!-- the pitch meter: one line under the staff, its label then the meter -->
+    <div class="pitch-row">
+      <h3>Pitch meter</h3>
+      <div class="meter"><div class="mid"></div><div class="needle" id="needle"></div></div>
+    </div>
+    <!-- readouts the listening code still writes to, kept out of sight -->
+    <div class="tuner-hidden" hidden>
+      <span id="heardNote">–</span><span id="heardSub">Microphone off</span><div id="levelBar"></div>
+      <div id="verdict"></div><span id="mtNote">–</span><span id="mtSub">Mic off</span><div id="mtNeedle"></div><div id="mtVerdict"></div>
+    </div>
     <div class="transport">
       <button id="prevBtn" title="Previous note (←)">◀ Prev</button>
       <button id="playBtn" title="Play this note (Space)">▶ Play note</button>
@@ -524,26 +522,6 @@
       <button id="micBtn" title="Listen with the microphone (M)">🎤 Start listening</button>
     </div>
     <div class="banner" id="banner"></div>
-  </div>
-
-  <!-- the pitch meter: the full one on a wide screen, the compact one on a phone -->
-  <div class="card pitch-card">
-    <h3>Pitch meter</h3>
-      <div class="tuner">
-        <div class="heard"><span class="val" id="heardNote">–</span><span class="sub" id="heardSub">Microphone off</span></div>
-        <div class="meter"><div class="mid"></div><div class="needle" id="needle"></div></div>
-        <div class="meter-scale"><span>−50¢ flat</span><span>in tune</span><span>sharp +50¢</span></div>
-        <div class="level"><div id="levelBar"></div></div>
-        <div class="verdict" id="verdict">Press “Start listening”, then play the highlighted note. Hold it steady for a moment.</div>
-      </div>
-    <div class="mini-tuner" aria-live="polite">
-      <div class="row">
-        <span class="mt-note" id="mtNote">–</span>
-        <span class="mt-sub" id="mtSub">Mic off</span>
-        <div class="meter"><div class="mid"></div><div class="needle" id="mtNeedle"></div></div>
-      </div>
-      <div class="verdict" id="mtVerdict">Tap “Start listening”, then play the highlighted note.</div>
-    </div>
   </div>
 
   <div class="lower">
