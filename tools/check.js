@@ -231,10 +231,21 @@ async function runStar(name, contextOptions) {
   if (await shown() !== 3) problems.push(`with help on, the star should show 3 Help Boxes, found ${await shown()}`);
   const cls = id => page.getAttribute(id, 'class');
   if (!/\blit\b/.test(await cls('#hb0'))) problems.push('the "What do you want to do?" box should start lit up');
-  await page.click('#hb2'); await page.waitForTimeout(100);
-  if (!/\blit\b/.test(await cls('#hb2')) || !/\bdim\b/.test(await cls('#hb1')) || !/\bdim\b/.test(await cls('#hb0'))) problems.push('tapping the scales Help Box did not light it and dim the others');
+  if (await page.isVisible('#hb1 .more')) problems.push('the sight reading Help Box should show only its title to start with');
+  // tapping a box: the other one goes, and its explanation appears
+  await page.click('#hb1'); await page.waitForTimeout(100);
+  if (await page.isVisible('#hb2')) problems.push('tapping the sight reading Help Box did not hide the scales one');
+  if (!(await page.isVisible('#hb1 .more'))) problems.push('tapping the sight reading Help Box did not show its explanation');
   await page.locator('#home .key').nth(3).click({ force: true }); await page.waitForTimeout(300);
   if (!(await page.isVisible('#hb3'))) problems.push('picking a key with help on did not show the "Now tap here" Help Box');
+  // to an Exercise Page and back: the flow chart starts again
+  await page.click('#hubcap', { force: true }); await page.waitForSelector('#toStar');
+  await page.click('#toStar'); await page.waitForSelector('#home .key'); await page.waitForTimeout(400);
+  if (await shown() !== 3 || await page.isVisible('#hb1 .more')) problems.push('coming back to the star did not start the Help Boxes again');
+  await page.click('#hb2'); await page.waitForTimeout(100);
+  if (!/\blit\b/.test(await cls('#hb2')) || !/\bdim\b/.test(await cls('#hb0'))) problems.push('tapping the scales Help Box did not light it and dim the question box');
+  if (await page.isVisible('#hb1')) problems.push('tapping the scales Help Box did not hide the sight reading one');
+  if (!(await page.isVisible('#hb2 .more'))) problems.push('tapping the scales Help Box did not show its explanation');
   await page.click('#helpBtn');
   if (await page.$eval('body', b => b.classList.contains('help-on'))) problems.push('the Help Button did not switch off');
   await browser.close();

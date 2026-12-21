@@ -119,8 +119,8 @@
     .tabs { padding: 8px 10px 0; }
     .tabs button { flex: 1; justify-content: center; padding: 8px 6px; font-size: 14px; }
   }
-  /* ---------- The Help Button: a brass "?" at the top right of every screen, the same size as the Back button ---------- */
-  #helpBtn { position:absolute; top:16px; right:24px; z-index:50; width:84px; height:52px; padding:0; display:flex; align-items:center; justify-content:center;
+  /* ---------- The Help Button: a square brass "?" at the top right of every screen, as tall as the Back button ---------- */
+  #helpBtn { position:absolute; top:16px; right:24px; z-index:50; width:52px; height:52px; padding:0; display:flex; align-items:center; justify-content:center;
     font-family:Georgia,"Times New Roman",serif; font-weight:700; font-size:30px; line-height:1; color:#2a1c0c; border:1px solid #4d3b1a; border-radius:8px; cursor:pointer;
     background:linear-gradient(#e6cf95 0%,#c2a35f 50%,#9c7d45 100%); text-shadow:0 1px 0 rgba(255,244,210,.5);
     box-shadow: inset 0 1px 0 rgba(255,246,215,.7), 0 2px 0 #3a2b12, 0 3px 6px rgba(0,0,0,.45); transition:transform .05s, box-shadow .05s; }
@@ -149,9 +149,9 @@
   #tourLines polygon { fill:#f3e3b3; stroke:#1a1206; stroke-width:1.2; }
   body.view-home #tourBox, body.view-home #tourLines { display:none; }
   @media (max-width: 760px) { #tourBox { max-width:230px; font-size:16px; } }
-  @media (max-width: 760px) { #helpBtn { top:12px; right:10px; width:72px; height:46px; font-size:27px; } }
-  /* the Settings Button: the Help Button's twin, just to its left, on the Exercise Pages only */
-  #settingsBtn { position:absolute; top:16px; right:120px; z-index:50; width:84px; height:52px; padding:0; display:flex; align-items:center; justify-content:center; color:#2a1c0c;
+  @media (max-width: 760px) { #helpBtn { top:12px; right:10px; width:46px; height:46px; font-size:27px; } }
+  /* the Settings Button: the Help Button’s twin (both square), just to its left, on the Exercise Pages only */
+  #settingsBtn { position:absolute; top:16px; right:88px; z-index:50; width:52px; height:52px; padding:0; display:flex; align-items:center; justify-content:center; color:#2a1c0c;
     border:1px solid #4d3b1a; border-radius:8px; cursor:pointer; background:linear-gradient(#e6cf95 0%,#c2a35f 50%,#9c7d45 100%);
     box-shadow: inset 0 1px 0 rgba(255,246,215,.7), 0 2px 0 #3a2b12, 0 3px 6px rgba(0,0,0,.45); transition:transform .05s, box-shadow .05s; }
   #settingsBtn svg { filter:drop-shadow(0 1px 0 rgba(255,244,210,.5)); }
@@ -161,7 +161,7 @@
     box-shadow: inset 0 1px 0 #fff8e0, 0 0 0 #3a2b12, 0 0 16px rgba(245,215,135,.6); }
   #settingsBtn:focus-visible { outline:3px solid #69a7ff; outline-offset:2px; }
   body.view-home #settingsBtn { display:none; }
-  @media (max-width: 760px) { #settingsBtn { top:12px; right:92px; width:72px; height:46px; } #settingsBtn svg { width:26px; height:26px; } }
+  @media (max-width: 760px) { #settingsBtn { top:12px; right:66px; width:46px; height:46px; } #settingsBtn svg { width:26px; height:26px; } }
   /* the Settings pop-up: the brass control panel over a darkened page */
   #app .pop { position:fixed; inset:0; z-index:45; display:flex; justify-content:center; align-items:flex-start; padding:84px 16px 16px; background:rgba(2,12,14,.55); overflow:auto; }
   #app .pop[hidden] { display:none; }
@@ -327,6 +327,11 @@
 #home .helpbox{transition:filter .25s,background .25s,box-shadow .25s}
 #home .helpbox.lit{background:linear-gradient(#fffbf1,#f7edd2);border-color:#e3c98a;box-shadow:0 0 0 1px #3d2e14,0 0 18px rgba(255,236,180,.55),0 4px 12px rgba(0,0,0,.5)}
 #home .helpbox.dim{filter:brightness(.66) saturate(.85)}
+/* boxes 1 and 2 show only their titles until one is chosen; then its explanation appears and the other box goes */
+#home .helpbox .more{display:none}
+#home .helpbox.chosen .more{display:inline}
+#home .helpbox.chosen b{margin-bottom:3px}
+#home #hb1:not(.chosen) b,#home #hb2:not(.chosen) b{margin-bottom:0}
 @media (max-width:560px){#home .helpbox{max-width:180px;font-size:14px;padding:7px 10px}#home .helpbox b{font-size:13px}}
 @media (max-width:560px){#home h1{font-size:28px;letter-spacing:1px}}
 #home .key:focus-visible .edge{stroke:#9fe3e0;stroke-width:2.6}
@@ -406,8 +411,8 @@
 <div id="starHelp" aria-live="polite">
   <svg id="helpLines" aria-hidden="true"><defs><marker id="helpArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#f3e3b3"/></marker></defs></svg>
   <div class="helpbox" id="hb0">What do you want to do?</div>
-  <div class="helpbox" id="hb1"><b>PRACTICE SIGHT READING.</b> Select the keys you’d like to work on. You can select more than one</div>
-  <div class="helpbox" id="hb2"><b>PRACTICE SCALES AND ARPEGGIOS.</b> Double-tap the key you’d like to work on</div>
+  <div class="helpbox" id="hb1"><b>PRACTICE SIGHT READING.</b><span class="more"> Select the keys you’d like to work on. You can select more than one</span></div>
+  <div class="helpbox" id="hb2"><b>PRACTICE SCALES AND ARPEGGIOS.</b><span class="more"> Double-tap the key you’d like to work on</span></div>
   <div class="helpbox" id="hb3">Now tap here for sight reading exercises</div>
   <div class="helpbox" id="hb4"><b>PRACTICE SCALES AND ARPEGGIOS.</b> Now select your key</div>
 </div>
@@ -1864,7 +1869,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.class
 // Before zooming: box 0 (top right, "What do you want to do?") joined by flow-chart lines to box 1 (middle left,
 // sight reading) and box 2 (bottom right, scales), each with an arrow to the nearest diamond. Once a key is picked, box 3 appears under box 1, joined to it, with an arrow to the centre button.
 // Zoomed in on a diamond: only box 4, to its left, with arrows to the top and bottom halves. Nothing shows mid-animation.
-let choice='', wasOn=false;   // which branch of the flow chart was tapped ('sight' or 'scales')
+let choice='', wasOn=false, wasHome=true;   // which branch of the flow chart was tapped ('sight' or 'scales')
 function layoutHelp(){
   const stage=svg.parentNode, lines=document.getElementById('helpLines');
   if(!lines) return;
@@ -1872,10 +1877,14 @@ function layoutHelp(){
   [...lines.querySelectorAll('path,circle,polygon')].forEach(n=>n.remove());
   const on=document.body.classList.contains('help-on')&&document.body.classList.contains('view-home');
   const zoomed=zoomIdx>=0&&!closing&&cur.zoom>=1, moving=(zoomIdx>=0||closing)&&!zoomed;
-  const show=[on&&zoomIdx<0&&!moving, on&&zoomIdx<0&&!moving, on&&zoomIdx<0&&!moving&&picked.size>0, on&&zoomed];
+  // each time Help is switched on, or you come back to the star from an Exercise Page, the flow chart starts again
+  const helpNow=document.body.classList.contains('help-on'), homeNow=document.body.classList.contains('view-home');
+  if((helpNow&&!wasOn)||(homeNow&&!wasHome)) choice=''; wasOn=helpNow; wasHome=homeNow;
+  const flat=on&&zoomIdx<0&&!moving;
+  const show=[flat&&choice!=='scales', flat&&choice!=='sight', flat&&picked.size>0&&choice==='sight', on&&zoomed];
   boxes.forEach((b,k)=>b.classList.toggle('show',show[k]));
-  const b0=document.getElementById('hb0'); b0.classList.toggle('show',show[0]);
-  const helpNow=document.body.classList.contains('help-on'); if(helpNow&&!wasOn) choice=''; wasOn=helpNow;   // each time help is switched on, start the flow chart again
+  const b0=document.getElementById('hb0'); b0.classList.toggle('show',flat);
+  boxes[0].classList.toggle('chosen',choice==='sight'); boxes[1].classList.toggle('chosen',choice==='scales');
   if(!on||moving) return;
   const sr=stage.getBoundingClientRect(), M=10;
   // a point on a diamond (along its middle line, from the centre) in page pixels, relative to the stage
@@ -1912,10 +1921,12 @@ function layoutHelp(){
   b1.classList.toggle('lit',choice==='sight'); b1.classList.toggle('dim',choice!=='sight');
   b2.classList.toggle('lit',choice==='scales'); b2.classList.toggle('dim',choice!=='scales');
   const ring=document.getElementById('star').getBoundingClientRect(), cx=ring.left+ring.width/2-sr.left, cy=ring.top+ring.height/2-sr.top, Rr=ring.width/2;
-  // box 3 is measured even before it shows, so nothing shifts when a key is picked
-  const hid=!b3.classList.contains('show'); if(hid){b3.style.visibility='hidden';b3.classList.add('show');}
-  const h3=b3.offsetHeight; if(hid){b3.classList.remove('show');b3.style.visibility='';}
-  const w0=b0.offsetWidth, w1=b1.offsetWidth, w2=b2.offsetWidth, h0=b0.offsetHeight, h1=b1.offsetHeight, h2=b2.offsetHeight;
+  // hidden boxes are measured too, so nothing shifts when a key is picked or a box is chosen
+  const hidden=[b1,b2,b3].filter(b=>!b.classList.contains('show'));
+  hidden.forEach(b=>{b.style.visibility='hidden';b.classList.add('show');});
+  const w0=b0.offsetWidth, w1=b1.offsetWidth, w2=b2.offsetWidth, h0=b0.offsetHeight, h1=b1.offsetHeight, h2=b2.offsetHeight, h3=b3.offsetHeight;
+  hidden.forEach(b=>{b.classList.remove('show');b.style.visibility='';});
+  const s1on=b1.classList.contains('show'), s2on=b2.classList.contains('show'), s3on=b3.classList.contains('show');
   // Box 0 top right; box 2 bottom right; box 1 (with box 3 under it) middle left on a wide screen, top left on a phone
   const t0=M, t2=sr.height-M-h2, y1=wide?Math.max(t0+h0+40,cy-20-h1):M, t3=y1+h1+34;
   let x0=sr.width-M-w0, x1=M, x2=sr.width-M-w2;
@@ -1936,16 +1947,17 @@ function layoutHelp(){
   // flow-chart lines (straight, with a dot at each end) from box 0 to boxes 1 and 2
   const link=pts=>{el('path',{class:'link',d:'M'+pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join('L')},lines);
     [pts[0],pts[pts.length-1]].forEach(([x,y])=>el('circle',{cx:x,cy:y,r:3},lines));};
-  if(r1.y<r0.y+r0.h){ const y=Math.max(r0.y,r1.y)+Math.min(r0.h,r1.h)/2; link([[r0.x-2,y],[r1.x+r1.w+2,y]]); }
+  if(!s1on); else if(r1.y<r0.y+r0.h){ const y=Math.max(r0.y,r1.y)+Math.min(r0.h,r1.h)/2; link([[r0.x-2,y],[r1.x+r1.w+2,y]]); }
   else { const x=r1.x+r1.w/2, y=Math.max(r0.y+8,Math.min(r0.y+r0.h/2,ring.top-sr.top-8)); link([[r0.x-2,y],[x,y],[x,r1.y-2]]); }
   const xv=r2.x+r2.w-24;
-  if(xv>r0.x+r0.w+10){ const y=r0.y+r0.h/2; link([[r0.x+r0.w+2,y],[xv,y],[xv,r2.y-2]]); }
+  if(!s2on); else if(xv>r0.x+r0.w+10){ const y=r0.y+r0.h/2; link([[r0.x+r0.w+2,y],[xv,y],[xv,r2.y-2]]); }
   else { const xo=sr.width-3, ya=r0.y+r0.h/2, yb=r2.y+r2.h/2;           // round the outside, clear of the star
     link([[r0.x+r0.w+2,ya],[xo,ya],[xo,yb],[r2.x+r2.w+2,yb]]); }
   // box 1's arrow leaves its right side low down and bends down to a diamond to its right, so it never runs behind box 3 or box 0
   const s1=[r1.x+r1.w+4,r1.y+r1.h*.7], t1=nearest(r1,s1,p=>p[0]>r1.x+r1.w+12);
-  arrow(s1,t1,10,[t1[0],s1[1]]); arrow(exitPt(r2,nearest(r2)),nearest(r2));
-  if(picked.size){
+  if(s1on) arrow(s1,t1,10,[t1[0],s1[1]]);
+  if(s2on) arrow(exitPt(r2,nearest(r2)),nearest(r2));
+  if(s3on){
     const r3=rect(b3), x=r3.x+r3.w/2;
     // the flow-chart link from box 1 down to box 3
     el('path',{class:'link',d:`M${x},${r1.y+r1.h+2}L${x},${r3.y-2}`},lines);
