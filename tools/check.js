@@ -108,6 +108,18 @@ async function run(name, contextOptions) {
   const verdict = await page.textContent('#verdict');
   if (!/too high/.test(verdict)) problems.push(`a wrong note gave the verdict "${verdict}"`);
 
+  // Play all counts in 4, 3, 2, 1 on its button before the first note, then shows Stop
+  await page.click('#micBtn');
+  await page.click('#playAllBtn'); await page.waitForTimeout(100);
+  const c1 = (await page.textContent('#playAllBtn')).trim();
+  await page.waitForTimeout(1000);
+  const c2 = (await page.textContent('#playAllBtn')).trim();
+  await page.waitForTimeout(3100);
+  const c3 = (await page.textContent('#playAllBtn')).trim();
+  if (c1 !== '4' || c2 !== '3' || !/Stop/.test(c3)) problems.push(`Play all count-in showed "${c1}", "${c2}", then "${c3}"`);
+  await page.click('#playAllBtn');
+  if (!/Play all/.test(await page.textContent('#playAllBtn'))) problems.push('pressing Stop did not stop Play all');
+
   const shot = path.join(outDir, `check-${name}.png`);
   await page.screenshot({ path: shot, fullPage: true });
   await browser.close();

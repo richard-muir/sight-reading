@@ -1236,15 +1236,18 @@ function playAll() {
   if (playAllTimers.length) { stopPlayAll(); return; }
   const beat = 60 / Math.max(30, Math.min(200, settings.bpm));
   const start = state.idx >= state.notes.length - 1 ? 0 : state.idx;
-  $('playAllBtn').textContent = '■ Stop';
+  // a 4-second count-in (4, 3, 2, 1 on the button) to get into position; pressing the button again cancels it
+  const COUNT = 4, lead = COUNT * 1000;
+  for (let c = COUNT; c >= 1; c--) playAllTimers.push(setTimeout(() => { $('playAllBtn').textContent = String(c); }, (COUNT - c) * 1000));
+  playAllTimers.push(setTimeout(() => { $('playAllBtn').textContent = '■ Stop'; }, lead));
   for (let i = start; i < state.notes.length; i++) {
     const k = i - start;
     playAllTimers.push(setTimeout(() => {
       state.idx = i; render();
       playMidi(state.notes[i].midi, beat * 0.92);
-    }, k * beat * 1000));
+    }, lead + k * beat * 1000));
   }
-  playAllTimers.push(setTimeout(stopPlayAll, (state.notes.length - start) * beat * 1000));
+  playAllTimers.push(setTimeout(stopPlayAll, lead + (state.notes.length - start) * beat * 1000));
 }
 
 // ---------- Microphone pitch detection (YIN) ----------
