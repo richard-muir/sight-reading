@@ -215,6 +215,10 @@
   #app button.primary { color:#fbeed2; background:linear-gradient(#c45a3f 0%,#9a3722 55%,#742415 100%); }
   #app button.primary:hover { background:linear-gradient(#d0674b 0%,#a63f29 55%,#7d2a1a 100%); }
   #app button.on { color:#effbe6; background:linear-gradient(#4f9e6c 0%,#2f7a4a 55%,#215a36 100%); }
+  /* the Start listening button is green enamel; while listening it stays green, pressed in and glowing */
+  #app #micBtn { color:#effbe6; background:linear-gradient(#4f9e6c 0%,#2f7a4a 55%,#215a36 100%); }
+  #app #micBtn:hover { background:linear-gradient(#5aab77 0%,#358553 55%,#25633c 100%); }
+  #app #micBtn.on { transform:translateY(2px); box-shadow: inset 0 1px 0 rgba(220,255,225,.5), 0 0 0 #3a2b12, 0 0 14px rgba(110,210,140,.55); }
   #app button:disabled { opacity:.45; }
   /* the staff and the fingerboard sit in ivory windows set into their panels */
   #app .staff-scroll, #app #board { background:linear-gradient(#f7efda,#efe4c8); border-radius:6px;
@@ -512,7 +516,7 @@
       <button id="playAllBtn" title="Play the whole line (P)">▶▶ Play all</button>
       <button id="nextBtn" title="Next note (→)">Next ▶</button>
       <button id="revealBtn" title="Reveal (R)">Reveal</button>
-      <button id="newBtn" class="primary" title="New exercise (Enter)">New exercise</button>
+      <button id="newBtn" title="New exercise (Enter)">New exercise</button>
       <span class="spacer"></span>
       <span class="score" id="score"></span>
       <button id="micBtn" title="Listen with the microphone (M)">🎤 Start listening</button>
