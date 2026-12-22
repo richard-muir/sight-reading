@@ -176,8 +176,9 @@
   #app .hintbtn[data-mode="hide"] { filter:brightness(.78) saturate(.8); }
   #app .hintbtn[data-mode="off"] { filter:brightness(.5) saturate(.6); color:#0d0904; }
   /* the little label saying what a NOTE / FINGER button is set to: on hover, and for a moment after a tap */
-  #app .hint-tip { position:absolute; z-index:3; display:none; padding:3px 9px; border-radius:5px; white-space:nowrap; pointer-events:none;
+  #app .hint-tip { position:absolute; z-index:42; display:none; padding:3px 9px; border-radius:5px; white-space:nowrap; pointer-events:none;
     background:#1f1508; color:#f3e3b3; font-family:"Fell",Georgia,serif; font-size:13px; box-shadow:0 2px 6px rgba(0,0,0,.4); }
+  /* z-index above: in front of the Help Boxes (39, 40), so the label can be read while Help is on */
   #app .hint-tip.show { display:block; }
   @media (max-width: 760px) { #app .pop { padding-top:68px; } }
   /* on a phone, the star menu's Help Button is a little smaller and square (the Exercise Pages keep theirs as above) */
@@ -2164,7 +2165,7 @@ draw(cur);
     ['#micBtn', 'Tap when you’re ready to play!'],
   ];
   const STEPS = {
-    scales: [['#typeToggle', 'Tap the one you want to practice'], ...SHARED],
+    scales: [['#typeToggle', 'Scale or Arpeggio? Tap the one you want to practice'], ...SHARED],
     sight:  [['#starKeys', 'Here are the keys you’re working on', 'textEnd'], ...SHARED],   // points at the end of the first line of the list
   };
   let page = null, step = -1;

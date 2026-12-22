@@ -283,11 +283,24 @@ async function runStar(name, contextOptions) {
   if (await page.getAttribute('#helpBtn', 'aria-pressed') !== 'true') problems.push('the Help Button did not switch on');
   // on the Scales page, the Help Boxes start with the Scale / Arpeggio buttons and step on with Next
   await page.waitForTimeout(300);
-  if (!/Tap the one you want/.test(await page.textContent('#tourText')) || !(await page.isVisible('#tourBox'))) problems.push('the first Scales Help Box did not appear');
+  if (!/^Scale or Arpeggio\? Tap the one you want to practice$/.test(await page.textContent('#tourText')) || !(await page.isVisible('#tourBox'))) problems.push('the first Scales Help Box did not appear');
   await page.click('#tourNext');
   if (!/Change your settings here/.test(await page.textContent('#tourText'))) problems.push('Next did not move to the second Help Box');
   await page.click('#tourNext'); await page.click('#tourNext');
   if (!/Turn hints on and off here/.test(await page.textContent('#tourText'))) problems.push('the fourth Help Box should be the hints one');
+  // the NOTE / FINGER label shows in front of the Help Boxes: at its middle, nothing else is on top
+  await page.click('#fingersBtn');
+  const tipOnTop = await page.evaluate(() => {
+    const t = document.getElementById('hintTip'), box = document.getElementById('tourBox'), r = t.getBoundingClientRect();
+    const old = box.style.cssText;                       // put the box right over the label, then see which one is in front
+    box.style.left = (r.left + scrollX - 20) + 'px'; box.style.top = (r.top + scrollY - 20) + 'px';
+    t.style.pointerEvents = 'auto';
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    t.style.pointerEvents = ''; box.style.cssText = old;
+    return t.classList.contains('show') && top === t;
+  });
+  if (!tipOnTop) problems.push('the NOTE / FINGER label is hidden behind the Help Box');
+  await page.click('#fingersBtn'); await page.click('#fingersBtn');   // back to where it was
   for (let i = 4; i < 7; i++) await page.click('#tourNext');
   if ((await page.textContent('#tourNext')).trim() !== 'OK!') problems.push('the last Help Box button should say "OK!"');
   await page.click('#tourNext');
