@@ -268,6 +268,7 @@
   #app .kh-text { flex:1; min-width:180px; }
   #app .kh-text h2 { margin:0; font-family:"Fell",Georgia,serif; font-weight:400; font-size:46px; line-height:1.05; letter-spacing:1px; color:#e6cf92; text-shadow:0 2px 0 #000, 0 0 18px rgba(230,207,146,.25); }
   #app .kh-text p { margin:2px 0 0; font-family:"Fell",Georgia,serif; font-style:italic; font-size:18px; color:#a8a07f; }
+  #app .kh-toggles { display:flex; flex-direction:column; gap:12px; }
   #app .kh-toggle { display:flex; gap:12px; }
   #app button.sq { width:96px; height:96px; justify-content:center; font-size:19px; border-radius:8px; }
   #app button.sq[aria-pressed="false"] { opacity:.45; filter:saturate(.5) brightness(.8); }
@@ -296,7 +297,7 @@
     #app .kh-keys { min-width:0; flex-basis:100%; }
     #app .kh-keys dt { font-size:15px; } #app .kh-keys dd { font-size:17px; } #app .kh-keys dd.this { font-size:20px; }
     #app .kh-text { min-width:0; }
-    #app .kh-toggle { width:100%; }
+    #app .kh-toggles { width:100%; }
     #app button.sq { flex:1; height:64px; width:auto; }
     #app .card { padding:16px 16px; }
     #app .controls { padding:16px 16px; }
@@ -439,13 +440,20 @@
 </header>
 
 <div class="wrap" id="main">
-  <!-- Scales page: the key chosen on the star, its key signature, and the Scale / Arpeggio buttons -->
+  <!-- Scales page: the key chosen on the star, its key signature, the Sharps / Flats buttons (two keys only) and the Scale / Arpeggio buttons -->
   <div class="card keyhead scale-ctl">
     <div class="kh-sig"><svg id="sigStaff" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div>
     <div class="kh-text"><h2 id="khName"></h2><p id="khSig"></p></div>
-    <div class="kh-toggle" role="group" aria-label="Scale or arpeggio">
-      <button type="button" class="sq" id="btnScale" data-type="scale">Scale</button>
-      <button type="button" class="sq" id="btnArp" data-type="arpeggio">Arpeggio</button>
+    <div class="kh-toggles">
+      <!-- only for the keys with two spellings: F♯ / G♭ major and D♯ / E♭ minor -->
+      <div class="kh-toggle gone" id="spellToggle" role="group" aria-label="Written in sharps or flats">
+        <button type="button" class="sq" id="btnSharps" data-spell="sharps">Sharps</button>
+        <button type="button" class="sq" id="btnFlats" data-spell="flats">Flats</button>
+      </div>
+      <div class="kh-toggle" id="typeToggle" role="group" aria-label="Scale or arpeggio">
+        <button type="button" class="sq" id="btnScale" data-type="scale">Scale</button>
+        <button type="button" class="sq" id="btnArp" data-type="arpeggio">Arpeggio</button>
+      </div>
     </div>
   </div>
 
@@ -612,7 +620,11 @@ const SCALE_KEYS = [
   scaleKey('f#m', 3,  1, true,  3, 0), scaleKey('gm',  4,  0, true,  0, 2),
   scaleKey('g#m', 4,  1, true,  5, 0), scaleKey('am',  5,  0, true,  0, 0),
   scaleKey('bbm', 6, -1, true,  0, 5), scaleKey('bm',  6,  0, true,  2, 0),
+  scaleKey('Gb',  4, -1, false, 0, 6), scaleKey('d#m', 1,  1, true,  6, 0),
 ];
+// The keys that sound the same but can be written two ways: six sharps or six flats.
+const SPELLINGS = [{ sharps:'F#', flats:'Gb' }, { sharps:'d#m', flats:'ebm' }];
+const spellingsOf = id => SPELLINGS.find(p => p.sharps === id || p.flats === id);
 // Semitones above the home note for each step of the scale (one octave).
 const SCALE_STEPS = {
   major:    [0, 2, 4, 5, 7, 9, 11],
@@ -674,7 +686,14 @@ function noteName(n, withOct = true) {
   return LETTERS[n.li] + a + (withOct ? n.oct : '');
 }
 const SHARP_NAMES = ['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'];
-function midiName(m) { return SHARP_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); }
+const ALL_SHARPS = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const ALL_FLATS  = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+// Name of any pitch. In a scale with a Sharps / Flats choice, the name follows that choice.
+function midiName(m) {
+  const twoWay = settings.tab === 'scales' && spellingsOf(state.key.id);
+  const names = !twoWay ? SHARP_NAMES : state.key.sharps ? ALL_SHARPS : ALL_FLATS;
+  return names[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+}
 function midiToFreq(m) { return settings.a4 * Math.pow(2, (m - 69) / 12); }
 
 // ---------- Fingering ----------
@@ -1561,6 +1580,10 @@ function syncKeyEnabled() {
   $('scMinor').disabled = settings.scType !== 'scale';
   // Scale / Arpeggio work like a pair of linked buttons: pressing one releases the other
   ['btnScale', 'btnArp'].forEach(id => $(id).setAttribute('aria-pressed', String($(id).dataset.type === settings.scType)));
+  // Sharps / Flats: a second linked pair, only there for the keys that can be written both ways
+  const pair = spellingsOf(sk.id);
+  $('spellToggle').classList.toggle('gone', !pair);
+  ['btnSharps', 'btnFlats'].forEach(id => $(id).setAttribute('aria-pressed', String(!!pair && pair[$(id).dataset.spell] === sk.id)));
   $('scOct').querySelector('option[value="3"]').disabled = octavesFit(sk, 3) < 3;
 }
 function bind(id, prop, parse, regen) {
@@ -1577,6 +1600,13 @@ bind('level', 'level', String, true);
   const t = $(id).dataset.type;
   if (settings.scType === t) return;        // already pressed
   settings.scType = t; saveSettings(); syncKeyEnabled(); generate();
+}));
+['btnSharps', 'btnFlats'].forEach(id => $(id).addEventListener('click', () => {
+  const pair = spellingsOf(settings.scKey), k = pair && pair[$(id).dataset.spell];
+  if (!k || k === settings.scKey) return;   // already pressed
+  settings.scKey = k; saveSettings(); syncKeyEnabled();
+  history.replaceState(null, '', '#scales?key=' + encodeURIComponent(k));   // so a reload keeps the choice
+  stopPlayAll(); generate();
 }));
 bind('scMinor', 'scMinor', String, true);
 bind('scOct', 'scOct', Number, true);
@@ -2116,7 +2146,7 @@ draw(cur);
     ['#micBtn', 'Tap when you’re ready to play!'],
   ];
   const STEPS = {
-    scales: [['.kh-toggle', 'Tap the one you want to practice'], ...SHARED],
+    scales: [['#typeToggle', 'Tap the one you want to practice'], ...SHARED],
     sight:  [['#starKeys', 'Here are the keys you’re working on', 'textEnd'], ...SHARED],   // points at the end of the first line of the list
   };
   let page = null, step = -1;

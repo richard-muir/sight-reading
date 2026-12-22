@@ -174,14 +174,33 @@ async function runScales(name, contextOptions) {
   const next = await page.locator('#board .spot.now text').allTextContents();
   if (next.join() !== 'D') problems.push(`after moving on, the green circle should say D, found "${next.join()}"`);
   // every key draws without errors, in every form
-  const keys = ['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B','cm','c#m','dm','ebm','em','fm','f#m','gm','g#m','am','bbm','bm'];
+  const keys = ['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B','cm','c#m','dm','ebm','em','fm','f#m','gm','g#m','am','bbm','bm','Gb','d#m'];
   for (const k of keys) for (const t of ['scale', 'arpeggio']) { await setKey(k); await setType(t); }
   await setKey('am'); await setType('scale');
   await page.click('#settingsBtn');
   const minorShown = await page.isVisible('#scMinor');
   await page.click('#settingsClose');
   if (!minorShown) problems.push('the minor scale form does not show for A minor');
-  if (keys.length !== 24) problems.push(`expected 24 keys, found ${keys.length}`);
+  if (keys.length !== 26) problems.push(`expected 26 keys, found ${keys.length}`);
+  if (await page.isVisible('#spellToggle')) problems.push('the Sharps / Flats buttons show for A minor');
+  // Sharps / Flats: the same sounds written the other way, on the title, the staff and the fingerboard
+  const look = () => page.evaluate(() => ({
+    title: document.getElementById('khName').textContent, sig: document.getElementById('sigStaff').textContent,
+    hz: document.getElementById('fFreq').textContent, spots: [...document.querySelectorAll('#board .spot text')].map(t => t.textContent).join(' '),
+    on: ['btnSharps', 'btnFlats'].filter(id => document.getElementById(id).getAttribute('aria-pressed') === 'true').join() }));
+  for (const [sharp, flat, sName, fName] of [['F#', 'Gb', 'F♯ major', 'G♭ major'], ['d#m', 'ebm', 'D♯ minor', 'E♭ minor']]) {
+    await setKey(sharp);
+    if (!(await page.isVisible('#spellToggle'))) problems.push(`no Sharps / Flats buttons for ${sName}`);
+    const a = await look();
+    await page.click('#btnFlats'); const b = await look();
+    if (a.title !== sName || a.on !== 'btnSharps' || !a.sig.includes('♯') || a.spots.includes('♭')) problems.push(`${sName} is wrong: ${JSON.stringify(a)}`);
+    if (b.title !== fName || b.on !== 'btnFlats' || !b.sig.includes('♭') || b.spots.includes('♯')) problems.push(`${fName} is wrong: ${JSON.stringify(b)}`);
+    if (a.hz !== b.hz) problems.push(`${sName} and ${fName} start on different pitches: ${a.hz}, ${b.hz}`);
+    await page.reload();
+    if ((await look()).title !== fName) problems.push(`a reload lost the choice of ${fName}`);
+    await page.click('#btnSharps');
+    if ((await look()).title !== sName) problems.push(`Sharps did not go back to ${sName}`);
+  }
 
   await setKey('D');
   await setType('scale');
