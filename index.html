@@ -2170,7 +2170,38 @@ draw(cur);
   };
   let page = null, step = -1;
   const target = () => { const t = STEPS[page][step][0]; return typeof t === 'function' ? t() : document.querySelector('#app ' + t); };
+  // where the page should be scrolled to for a feature to sit in the middle of the screen
+  const scrollFor = t => {
+    const r = t.getBoundingClientRect(), most = document.documentElement.scrollHeight - innerHeight;
+    return Math.max(0, Math.min(most, scrollY + r.top + r.height / 2 - innerHeight / 2));
+  };
+  // Glide the page there so the movement can be seen (used to go down to the fingerboard and back up). The Help Box steps
+  // aside meanwhile and appears on arrival. Scrolling by hand, or leaving the tour, cuts the glide short.
+  const GLIDE_MS = 1000;
+  let stopGlide = null;
+  function glide() {
+    const from = scrollY, to = scrollFor(target()), t0 = performance.now(), next = document.getElementById('tourNext');
+    if (Math.abs(to - from) < 4 || matchMedia('(prefers-reduced-motion: reduce)').matches) { place(true); return; }
+    const hadFocus = document.activeElement === next;
+    let raf = 0;
+    lines.innerHTML = ''; box.classList.remove('show');
+    const end = () => {
+      cancelAnimationFrame(raf); stopGlide = null;
+      ['wheel', 'touchstart'].forEach(n => removeEventListener(n, end));
+      place(false);
+      if (hadFocus && step >= 0) next.focus({ preventScroll: true });
+    };
+    stopGlide = end;
+    ['wheel', 'touchstart'].forEach(n => addEventListener(n, end, { passive: true }));
+    const frame = now => {
+      const k = Math.max(0, Math.min(1, (now - t0) / GLIDE_MS)), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2;   // starts and stops gently
+      scrollTo({ top: from + (to - from) * e, behavior: 'instant' });
+      if (k < 1) raf = requestAnimationFrame(frame); else end();
+    };
+    raf = requestAnimationFrame(frame);
+  }
   function place(scroll) {
+    if (stopGlide && step >= 0) return;             // mid-glide: the box is placed on arrival
     lines.innerHTML = '';
     if (step < 0) { box.classList.remove('show'); return; }
     const t = target(); if (!t) { box.classList.remove('show'); return; }
@@ -2181,10 +2212,7 @@ draw(cur);
     document.getElementById('tourNext').classList.toggle('ok', last);
     document.getElementById('tourNext').setAttribute('aria-label', last ? 'OK, switch Help off' : 'Next');
     box.classList.add('show');
-    if (scroll) {                                   // bring the feature (and room for the box) into view
-      const r = t.getBoundingClientRect();
-      scrollTo({ top: Math.max(0, scrollY + r.top + r.height / 2 - innerHeight / 2), behavior: 'instant' });
-    }
+    if (scroll) scrollTo({ top: scrollFor(t), behavior: 'instant' });   // bring the feature (and room for the box) into view
     const r = t.getBoundingClientRect(), sx = scrollX, sy = scrollY, bw = box.offsetWidth, bh = box.offsetHeight, gap = 46;
     // below the feature if there is room on screen, otherwise above it; level with its middle, kept on screen
     const below = r.bottom + gap + bh < innerHeight - 8 || r.top - gap - bh < 8;
@@ -2233,11 +2261,13 @@ draw(cur);
   function sync() {
     const b = document.body.classList;
     const now = b.contains('help-on') && !b.contains('view-home') ? (b.contains('mode-scales') ? 'scales' : 'sight') : null;
-    if (now !== page) { page = now; step = now ? 0 : -1; setTimeout(() => place(true), 60); }
+    if (now !== page) { page = now; step = now ? 0 : -1; if (stopGlide) stopGlide(); setTimeout(() => place(true), 60); }
   }
   document.getElementById('tourNext').addEventListener('click', () => {
     if (step === STEPS[page].length - 1) { document.getElementById('helpBtn').click(); box.classList.remove('show'); lines.innerHTML = ''; return; }   // "OK!": switch Help off
-    step++; place(true);
+    const onBoard = () => STEPS[page][step][0] === '#board', was = onBoard();
+    step++;
+    if (was || onBoard()) glide(); else place(true);
   });
   new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   addEventListener('resize', () => page && place(false));

@@ -301,7 +301,19 @@ async function runStar(name, contextOptions) {
   });
   if (!tipOnTop) problems.push('the NOTE / FINGER label is hidden behind the Help Box');
   await page.click('#fingersBtn'); await page.click('#fingersBtn');   // back to where it was
-  for (let i = 4; i < 7; i++) await page.click('#tourNext');
+  await page.click('#tourNext');
+  // to the fingerboard (box 6) and on to the last box, the page glides instead of jumping: it passes through places in between
+  for (const [n, way] of [[6, 1], [7, -1]]) {
+    const ys = await page.evaluate(() => new Promise(done => {
+      const seen = [scrollY], t0 = performance.now();
+      document.getElementById('tourNext').click();
+      const look = () => { seen.push(scrollY); performance.now() - t0 < 5000 && !document.getElementById('tourBox').classList.contains('show') ? requestAnimationFrame(look) : done(seen); };
+      requestAnimationFrame(look);
+    }));
+    const a = ys[0], b = ys[ys.length - 1], between = new Set(ys.filter(y => y > Math.min(a, b) + 2 && y < Math.max(a, b) - 2)).size;
+    if ((b - a) * way < 40 || between < 4) problems.push(`the page did not glide to Help Box ${n} (from ${a} to ${b}, ${between} places in between)`);
+    if (!(await page.isVisible('#tourBox'))) problems.push(`Help Box ${n} did not appear after the glide`);
+  }
   if ((await page.textContent('#tourNext')).trim() !== 'OK!') problems.push('the last Help Box button should say "OK!"');
   await page.click('#tourNext');
   if (await page.$eval('body', b => b.classList.contains('help-on')) || await page.isVisible('#tourBox')) problems.push('"OK!" did not switch Help off');
