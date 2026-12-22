@@ -1106,8 +1106,12 @@ function renderBoard() {
     t.textContent = s.name;
   });
 
+  // Scales and Arpeggios: every note of the line, in its place, with the current one in green
+  const scales = settings.tab === 'scales';
+  if (f && scales) renderScaleSpots(svg);
+
   // ghost alternatives for the same pitch
-  if (f && show) {
+  if (f && show && !scales) {
     const midi = state.notes[state.idx].midi;
     STRINGS.forEach((s, si) => {
       const n = midi - s.midi;
@@ -1118,7 +1122,8 @@ function renderBoard() {
   }
 
   // target
-  if (f && show) {
+  if (scales) { /* already drawn, as the green circle */ }
+  else if (f && show) {
     const y = f.n === 0 ? OPEN_Y : yForN(f.n);
     const x = xForString(f.si, y);
     el('circle', { cx:x, cy:y, r:13, fill: state.status[state.idx] === 'pending' ? '#b4452f' : '#2f8f4e', stroke:'#fff', 'stroke-width':2 }, svg);
@@ -1132,15 +1137,45 @@ function renderBoard() {
   // where the player actually is (from the microphone)
   if (boardLive && boardLive.n >= -0.5 && boardLive.n <= MAX_N + 0.5) {
     const y = boardLive.n <= 0 ? OPEN_Y : yForN(boardLive.n);
-    el('circle', { cx:xForString(boardLive.si, y), cy:y, r:10, fill:'none', stroke: boardLive.good ? '#5fd38a' : '#69a7ff', 'stroke-width':3 }, svg);
+    el('circle', { cx:xForString(boardLive.si, y), cy:y, r: scales ? 16 : 10, fill:'none', stroke: boardLive.good ? '#5fd38a' : scales ? '#f0c46a' : '#69a7ff', 'stroke-width':3 }, svg);
   }
   if (boardClick) {
     const y = boardClick.n === 0 ? OPEN_Y : yForN(boardClick.n);
     const x = xForString(boardClick.si, y);
-    el('circle', { cx:x, cy:y, r:9, fill:'#69a7ff' }, svg);
+    el('circle', { cx:x, cy:y, r:9, fill: scales ? '#f0c46a' : '#69a7ff' }, svg);
     const t = el('text', { x: x + (boardClick.si >= 2 ? -16 : 16), y:y + 4, 'text-anchor': boardClick.si >= 2 ? 'end' : 'start', 'font-size':13, 'font-weight':700, fill:'#fff', stroke:'#14100e', 'stroke-width':3, 'paint-order':'stroke' }, svg);
     t.textContent = midiName(STRINGS[boardClick.si].midi + boardClick.n);
   }
+}
+
+// One circle for each place the scale or arpeggio is played, with the note's name inside.
+// The NOTE button decides whether the names show ("hide until played" fills them in as you go).
+// Circles get smaller towards the bridge, where the notes are closer together.
+function renderScaleSpots(svg) {
+  const spots = new Map();
+  state.fings.forEach((f, i) => {
+    const id = f.si + ':' + f.n;
+    if (!spots.has(id)) spots.set(id, { si:f.si, n:f.n, note:state.notes[i], named:false, now:false });
+    const s = spots.get(id);
+    if (shown('names', i)) s.named = true;
+    if (i === state.idx) s.now = true;
+  });
+  const list = [...spots.values()].sort((a, b) => a.now - b.now);   // the green one goes on top
+  list.forEach(s => {
+    const y = s.n === 0 ? OPEN_Y : yForN(s.n), x = xForString(s.si, y);
+    let gap = 26;
+    list.forEach(o => {
+      if (o === s) return;
+      const oy = o.n === 0 ? OPEN_Y : yForN(o.n);
+      gap = Math.min(gap, Math.hypot(xForString(o.si, oy) - x, oy - y));
+    });
+    const rad = s.now ? Math.min(13, Math.max(9, gap / 2 + 3)) : Math.max(7, gap / 2 - 0.5);
+    const g = el('g', { class: 'spot' + (s.now ? ' now' : '') }, svg);
+    el('circle', { cx:x, cy:y, r:rad, fill: s.now ? '#23803f' : '#2b6cb0', stroke:'#fff', 'stroke-width': s.now ? 2 : 1 }, g);
+    if (!s.named) return;
+    const t = el('text', { x, y:y + rad * 0.36, 'text-anchor':'middle', 'font-size':rad * 1.05, 'font-weight':700, fill:'#fff' }, g);
+    t.textContent = noteName(s.note, false);
+  });
 }
 
 $('board').addEventListener('pointerdown', ev => {

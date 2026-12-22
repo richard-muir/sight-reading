@@ -52,7 +52,7 @@ The practice app's script, in this order:
 - **Fingering**: `computeFingerings` picks a string, finger and hand position for each note, preferring to stay in the current position.
 - **Exercise generation**: `generate` builds a line of notes from the level's range and the key's scale.
 - **Staff rendering** (`renderStaff`): SVG staff, clefs drawn as paths, key and time signatures, notes, ledger lines.
-- **Fingerboard rendering** (`renderBoard`): SVG fingerboard. Note positions follow the string physics, `1 - 2^(-n/12)`.
+- **Fingerboard rendering** (`renderBoard`): SVG fingerboard. Note positions follow the string physics, `1 - 2^(-n/12)`. On Scales and Arpeggios, `renderScaleSpots` draws every note of the line as a named blue circle, the current one green; Sight Reading shows only the current note's finger.
 - **Info panel**, **reference tone** (`playMidi`, Web Audio), **microphone pitch detection** (`yin`, `micLoop`, `evaluate`, `success`), then **controls** and keyboard shortcuts.
 
 Things to keep working:

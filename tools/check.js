@@ -37,6 +37,7 @@ async function run(name, contextOptions) {
 
   const problems = [];
   const notes = await page.locator('#staff .note-g').count();
+  if (await page.locator('#board .spot').count()) problems.push('the scale circles showed on the Sight Reading fingerboard');
   if (notes < 8) problems.push(`expected at least 8 notes on the staff, found ${notes}`);
 
   // note names: on by default, the Names button hides them, and the choice survives a reload
@@ -164,6 +165,14 @@ async function runScales(name, contextOptions) {
   if (await page.getAttribute('#btnArp', 'aria-pressed') !== 'true' || await page.getAttribute('#btnScale', 'aria-pressed') !== 'false')
     problems.push('pressing Arpeggio did not release Scale');
   if (await count() !== 13) problems.push(`a two-octave C major arpeggio should have 13 notes, found ${await count()}`);
+  // the fingerboard shows every different note of the line, named, with only the current one green
+  await setType('scale');
+  const spots = await page.locator('#board .spot').count(), green = await page.locator('#board .spot.now text').allTextContents();
+  if (spots !== 15) problems.push(`two octaves of C major should put 15 circles on the fingerboard, found ${spots}`);
+  if (green.join() !== 'C') problems.push(`the green circle should say C, found "${green.join()}"`);
+  await page.keyboard.press('ArrowRight');
+  const next = await page.locator('#board .spot.now text').allTextContents();
+  if (next.join() !== 'D') problems.push(`after moving on, the green circle should say D, found "${next.join()}"`);
   // every key draws without errors, in every form
   const keys = ['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B','cm','c#m','dm','ebm','em','fm','f#m','gm','g#m','am','bbm','bm'];
   for (const k of keys) for (const t of ['scale', 'arpeggio']) { await setKey(k); await setType(t); }
