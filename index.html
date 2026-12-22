@@ -270,6 +270,8 @@
   #app .kh-text p { margin:2px 0 0; font-family:"Fell",Georgia,serif; font-style:italic; font-size:18px; color:#a8a07f; }
   #app .kh-toggles { display:flex; flex-direction:column; gap:12px; }
   #app .kh-toggle { display:flex; gap:12px; }
+  /* on a wide screen the two pairs sit side by side, with a wider gap between them so they read as two pairs */
+  @media (min-width: 981px) { #app .kh-toggles { flex-direction:row; gap:44px; } }
   #app button.sq { width:96px; height:96px; justify-content:center; font-size:19px; border-radius:8px; }
   #app button.sq[aria-pressed="false"] { opacity:.45; filter:saturate(.5) brightness(.8); }
   #app button.sq[aria-pressed="true"] { background:linear-gradient(#fff0c2 0%,#e8c97f 50%,#bf9a52 100%); transform:translateY(2px);

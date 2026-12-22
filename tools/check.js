@@ -193,6 +193,10 @@ async function runScales(name, contextOptions) {
     if (!(await page.isVisible('#spellToggle'))) problems.push(`no Sharps / Flats buttons for ${sName}`);
     const labels = (await page.locator('#spellToggle button').allTextContents()).join();
     if (labels !== `${sName},${fName}`) problems.push(`the two key buttons should say ${sName} and ${fName}, found "${labels}"`);
+    // wide screens: the key pair sits left of Scale / Arpeggio with a clear gap; phones: directly above
+    const kb = await page.locator('#spellToggle').boundingBox(), tb = await page.locator('#typeToggle').boundingBox();
+    if (page.viewportSize().width > 980 ? !(kb.y === tb.y && tb.x - kb.x - kb.width >= 30) : !(kb.x === tb.x && kb.y + kb.height <= tb.y))
+      problems.push(`the key buttons are in the wrong place for ${sName}`);
     const a = await look();
     await page.click('#btnFlats'); const b = await look();
     if (a.title !== sName || a.on !== 'btnSharps' || !a.sig.includes('♯') || a.spots.includes('♭')) problems.push(`${sName} is wrong: ${JSON.stringify(a)}`);
