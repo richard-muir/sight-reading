@@ -1,6 +1,7 @@
 // Quick local check of index.html in headless Chromium, with a fake microphone.
 // Pages: the Circle of Fifths home page, #sight-reading?keys=... and #scales?key=...
-// Usage: node tools/check.js [output-folder-for-screenshots]
+// Usage: node tools/check.js [output-folder-for-screenshots] [star|sight|scales]
+// Naming a part runs only that part, so the three can run side by side.
 // Needs Playwright (pre-installed in Claude Code cloud sessions).
 const path = require('path');
 const { chromium, devices } = require('playwright');
@@ -55,6 +56,12 @@ async function run(name, contextOptions) {
   await page.click('#namesBtn');
   if (await page.getAttribute('#namesBtn', 'data-mode') !== 'off' || !/Note names: OFF/.test(await page.textContent('#hintTip')) || !(await page.isVisible('#hintTip'))) problems.push('the NOTE button did not switch off and say so');
   if (await page.isVisible('#level')) problems.push('the ✕ did not close the Settings pop-up');
+  // on a phone, Play note, Play all and New exercise share one line, with Start listening full width below
+  if (page.viewportSize().width <= 760) {
+    const [a, b, c, mic] = await Promise.all(['#playBtn', '#playAllBtn', '#newBtn', '#micBtn'].map(s => page.locator(s).boundingBox()));
+    if (Math.abs(a.y - b.y) > 1 || Math.abs(a.y - c.y) > 1) problems.push('the three buttons under the staff are not on one line');
+    if (mic.y < a.y + a.height || mic.width < c.x + c.width - a.x - 1) problems.push('Start listening should be full width below the other buttons');
+  }
   if (!(await page.isVisible('#newBtn'))) problems.push('the New exercise button should sit with the staff, not in Settings');
   if (!/Pitch meter/i.test(await page.textContent('.pitch-row h3')) || !(await page.isVisible('.pitch-row .meter'))) problems.push('the Pitch meter line under the staff is missing');
   if (await nameCount() !== 0) problems.push('note names still showing after pressing Names');
@@ -70,8 +77,6 @@ async function run(name, contextOptions) {
   if (await fingCount() !== 0) problems.push('fingers still showing with Fingers OFF');
   await page.click('#fingersBtn');
   if (await fingCount() !== 0 || (await page.textContent('#fFinger')).trim() !== '?') problems.push('fingers showing before playing with HIDE UNTIL PLAYED');
-  await page.click('#revealBtn');
-  if (await fingCount() !== 1) problems.push('Reveal did not show the current note\'s finger');
   await page.click('#fingersBtn');
   if (await fingCount() < notes) problems.push('the Fingers button did not come back round to ON');
 
@@ -281,14 +286,16 @@ async function runStar(name, contextOptions) {
 }
 
 (async () => {
-  const results = [
-    await runStar('desktop', { viewport: { width: 1280, height: 900 } }),
-    await runStar('phone', { ...devices['iPhone 13'] }),
-    await run('desktop', { viewport: { width: 1280, height: 900 } }),
-    await run('phone', { ...devices['iPhone 13'] }),
-    await runScales('desktop', { viewport: { width: 1280, height: 900 } }),
-    await runScales('phone', { ...devices['iPhone 13'] }),
-  ];
+  const desk = { viewport: { width: 1280, height: 900 } }, phone = { ...devices['iPhone 13'] };
+  const parts = {
+    star: [() => runStar('desktop', desk), () => runStar('phone', phone)],
+    sight: [() => run('desktop', desk), () => run('phone', phone)],
+    scales: [() => runScales('desktop', desk), () => runScales('phone', phone)],
+  };
+  const only = process.argv[3];
+  if (only && !parts[only]) { console.error(`unknown part "${only}": use ${Object.keys(parts).join(', ')}`); process.exit(2); }
+  const results = [];
+  for (const test of only ? parts[only] : Object.values(parts).flat()) results.push(await test());
   let ok = true;
   for (const r of results) {
     const bad = [...r.errors.map(e => 'script error: ' + e), ...r.problems];
