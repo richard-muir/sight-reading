@@ -2141,10 +2141,11 @@ draw(cur);
   const box = document.getElementById('tourBox'), text = document.getElementById('tourText'), lines = document.getElementById('tourLines');
   const NS = 'http://www.w3.org/2000/svg';
   const vis = el => el && el.offsetParent !== null && el.getClientRects().length > 0;
-  // The first box differs between the two pages; the other five are the same. Each: [what it points at, what it says]
+  // The first box differs between the two pages; the other six are the same. Each: [what it points at, what it says]
   const SHARED = [
     [() => document.getElementById('settingsBtn'), 'Change your settings here'],
     ['.staff-scroll', 'The app will listen to you play, and let you know when you get it right'],
+    ['#namesBtn', 'Turn hints on and off here', 'hints'],   // points in between the NOTE and FINGER buttons
     [() => [...document.querySelectorAll('#app .meter')].find(vis), 'Check here to see if you’re sharp or flat'],
     ['#board', 'And check your finger positioning here'],
     ['#micBtn', 'Tap when you’re ready to play!'],
@@ -2178,6 +2179,8 @@ draw(cur);
     // 'textEnd': aim at the end of the text's first line, from below and to the right, clear of the line beneath
     let aim = null;
     if (STEPS[page][step][2] === 'textEnd') { const rg = document.createRange(); rg.selectNodeContents(t); const f = rg.getClientRects()[0]; if (f) aim = [f.right + 6, f.top + f.height / 2]; }
+    // 'hints': aim at the gap between the NOTE button and the FINGER button below it, coming in from the right
+    if (STEPS[page][step][2] === 'hints') { const f = document.getElementById('fingersBtn').getBoundingClientRect(); aim = [Math.max(r.right, f.right) - 4, (r.bottom + f.top) / 2]; }
     let left = aim ? aim[0] - bw * .8 : r.left + r.width / 2 - bw / 2;
     if (r.height > innerHeight * .6) left = r.right + 30 + bw < innerWidth ? r.right + 30 : r.left + 16;
     left = Math.max(8, Math.min(innerWidth - bw - 8, left));
