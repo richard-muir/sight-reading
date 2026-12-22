@@ -25,6 +25,39 @@ function fakeMic() {
   };
 }
 
+// Steps through the whole line and watches the staff's sideways position on every frame:
+// it may only move forwards (no judder), the current note stays in the left half until the
+// end of the staff is on screen, and there the staff stops with its end at the right edge.
+async function checkStaffScroll(page) {
+  const problems = [];
+  const n = await page.locator('#staff .note-g').count();
+  for (let i = 0; i < n; i++) await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(900);
+  await page.evaluate(() => {
+    const box = document.querySelector('.staff-scroll');
+    window.__seen = [];
+    const look = () => { if (!window.__seen) return; window.__seen.push(box.scrollLeft); requestAnimationFrame(look); };
+    look();
+  });
+  const where = i => page.evaluate(i => {
+    const box = document.querySelector('.staff-scroll'), b = box.getBoundingClientRect();
+    const r = document.querySelector(`#staff .note-g[data-i="${i}"]`).getBoundingClientRect();
+    return { at: (r.x + r.width / 2 - b.x) / b.width, left: box.scrollLeft, max: box.scrollWidth - box.clientWidth,
+      end: document.getElementById('staff').getBoundingClientRect().right - b.right };
+  }, i);
+  for (let i = 0; i < n; i++) {
+    if (i) await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(600);
+    const w = await where(i);
+    if (w.at < 0 || w.at > 1) problems.push(`note ${i + 1} of ${n} is off the screen`);
+    if (w.at > 0.52 && w.left < w.max - 2) problems.push(`note ${i + 1} of ${n} is on the right before the end of the staff is on screen`);
+    if (i === n - 1 && w.max > 0 && Math.abs(w.end) > 12) problems.push(`the staff did not stop at its end (${Math.round(w.end)}px off)`);
+  }
+  const back = await page.evaluate(() => { const s = window.__seen; window.__seen = null; return s.filter((v, i) => i && v < s[i - 1] - 1).length; });
+  if (back) problems.push(`the staff slid backwards while playing forwards (${back} times)`);
+  return problems;
+}
+
 async function run(name, contextOptions) {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const context = await browser.newContext(contextOptions);
@@ -129,6 +162,7 @@ async function run(name, contextOptions) {
 
   const shot = path.join(outDir, `check-${name}.png`);
   await page.screenshot({ path: shot, fullPage: true });
+  problems.push(...await checkStaffScroll(page));
   await browser.close();
   return { name, errors, problems, shot };
 }
@@ -226,6 +260,7 @@ async function runScales(name, contextOptions) {
   // a reload stays on the scales page, and the link goes back to the Circle of Fifths
   await page.reload();
   if (!(await page.isVisible('#khName'))) problems.push('the Scales page did not survive a reload');
+  problems.push(...await checkStaffScroll(page));
   await page.click('#toStar');
   await page.waitForTimeout(200);
   if (!(await page.isVisible('#home .key'))) problems.push('"Back to the Circle of Fifths" did not show the star');

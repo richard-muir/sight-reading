@@ -971,7 +971,6 @@ function renderStaff() {
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   // long scale lines keep their notes a readable size and scroll sideways instead
   svg.style.minWidth = barred ? '' : Math.max(560, Math.round(width * 0.8)) + 'px';
-  svg.style.marginRight = '';
 
   // highlight current column
   if (n) {
@@ -1051,12 +1050,14 @@ function renderStaff() {
   const box = svg.parentElement;
   if (n && box.scrollWidth > box.clientWidth) {
     const cx = xs[state.idx] * svg.clientWidth / width;
-    // room after the last note, so the end of the line can still slide into the left half
-    svg.style.marginRight = Math.round(box.clientWidth * 0.45) + 'px';
     // the note to play stays in the left half, so plenty of the line ahead is in view:
-    // once it passes the middle (or goes off the left), slide it back to about a fifth of the way across
-    if (cx < box.scrollLeft + 30 || cx > box.scrollLeft + box.clientWidth / 2)
-      box.scrollTo({ left: Math.max(0, cx - box.clientWidth * 0.2), behavior: 'smooth' });
+    // once it passes the middle (or goes off the left), slide it back to about a fifth of the way across.
+    // Never slide past the end of the staff: once the end is on screen the staff stays still
+    // and the last notes carry on across the right half.
+    if (cx < box.scrollLeft + 30 || cx > box.scrollLeft + box.clientWidth / 2) {
+      const end = box.scrollWidth - box.clientWidth;
+      box.scrollTo({ left: Math.min(end, Math.max(0, cx - box.clientWidth * 0.2)), behavior: 'smooth' });
+    }
   }
 }
 
