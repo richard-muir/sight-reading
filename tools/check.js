@@ -191,6 +191,8 @@ async function runScales(name, contextOptions) {
   for (const [sharp, flat, sName, fName] of [['F#', 'Gb', 'F♯ major', 'G♭ major'], ['d#m', 'ebm', 'D♯ minor', 'E♭ minor']]) {
     await setKey(sharp);
     if (!(await page.isVisible('#spellToggle'))) problems.push(`no Sharps / Flats buttons for ${sName}`);
+    const labels = (await page.locator('#spellToggle button').allTextContents()).join();
+    if (labels !== `${sName},${fName}`) problems.push(`the two key buttons should say ${sName} and ${fName}, found "${labels}"`);
     const a = await look();
     await page.click('#btnFlats'); const b = await look();
     if (a.title !== sName || a.on !== 'btnSharps' || !a.sig.includes('♯') || a.spots.includes('♭')) problems.push(`${sName} is wrong: ${JSON.stringify(a)}`);

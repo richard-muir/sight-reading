@@ -440,15 +440,15 @@
 </header>
 
 <div class="wrap" id="main">
-  <!-- Scales page: the key chosen on the star, its key signature, the Sharps / Flats buttons (two keys only) and the Scale / Arpeggio buttons -->
+  <!-- Scales page: the key chosen on the star, its key signature, the two-spellings buttons (two keys only) and the Scale / Arpeggio buttons -->
   <div class="card keyhead scale-ctl">
     <div class="kh-sig"><svg id="sigStaff" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div>
     <div class="kh-text"><h2 id="khName"></h2><p id="khSig"></p></div>
     <div class="kh-toggles">
       <!-- only for the keys with two spellings: F♯ / G♭ major and D♯ / E♭ minor -->
       <div class="kh-toggle gone" id="spellToggle" role="group" aria-label="Written in sharps or flats">
-        <button type="button" class="sq" id="btnSharps" data-spell="sharps">Sharps</button>
-        <button type="button" class="sq" id="btnFlats" data-spell="flats">Flats</button>
+        <button type="button" class="sq" id="btnSharps" data-spell="sharps"></button>
+        <button type="button" class="sq" id="btnFlats" data-spell="flats"></button>
       </div>
       <div class="kh-toggle" id="typeToggle" role="group" aria-label="Scale or arpeggio">
         <button type="button" class="sq" id="btnScale" data-type="scale">Scale</button>
@@ -688,7 +688,7 @@ function noteName(n, withOct = true) {
 const SHARP_NAMES = ['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'];
 const ALL_SHARPS = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const ALL_FLATS  = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
-// Name of any pitch. In a scale with a Sharps / Flats choice, the name follows that choice.
+// Name of any pitch. In a scale with a sharps or flats choice, the name follows that choice.
 function midiName(m) {
   const twoWay = settings.tab === 'scales' && spellingsOf(state.key.id);
   const names = !twoWay ? SHARP_NAMES : state.key.sharps ? ALL_SHARPS : ALL_FLATS;
@@ -1580,10 +1580,14 @@ function syncKeyEnabled() {
   $('scMinor').disabled = settings.scType !== 'scale';
   // Scale / Arpeggio work like a pair of linked buttons: pressing one releases the other
   ['btnScale', 'btnArp'].forEach(id => $(id).setAttribute('aria-pressed', String($(id).dataset.type === settings.scType)));
-  // Sharps / Flats: a second linked pair, only there for the keys that can be written both ways
+  // The two spellings: a second linked pair, only there for the keys that can be written both ways
   const pair = spellingsOf(sk.id);
   $('spellToggle').classList.toggle('gone', !pair);
-  ['btnSharps', 'btnFlats'].forEach(id => $(id).setAttribute('aria-pressed', String(!!pair && pair[$(id).dataset.spell] === sk.id)));
+  if (pair) ['btnSharps', 'btnFlats'].forEach(id => {
+    const k = SCALE_KEYS.find(x => x.id === pair[$(id).dataset.spell]);
+    $(id).textContent = k.name;             // each button is named after its key, e.g. F♯ major / G♭ major
+    $(id).setAttribute('aria-pressed', String(k === sk));
+  });
   $('scOct').querySelector('option[value="3"]').disabled = octavesFit(sk, 3) < 3;
 }
 function bind(id, prop, parse, regen) {
