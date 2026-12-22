@@ -50,7 +50,6 @@
   #staff { display: block; width: 100%; min-width: 560px; height: auto; }
   .transport { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
   .transport .spacer { flex: 1; }
-  .score { color: var(--muted); font-size: 14px; }
   .lower { display: grid; grid-template-columns: minmax(240px, 300px) 1fr; gap: 16px; margin-top: 16px; }
   .mini-tuner { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
   .mini-tuner .row { display: flex; align-items: center; gap: 10px; }
@@ -71,7 +70,6 @@
     .transport button { padding: 9px 2px; white-space: nowrap; justify-content: center; text-align: center; }
     #app .transport button:not(#micBtn) { font-size: clamp(13px, 4vw, 16px); }
     .transport .spacer { display: none; }
-    .transport .score { order: 9; grid-column: 1 / -1; font-size: 13px; }
     #micBtn { order: 10; grid-column: 1 / -1; justify-content: center; }
   }
   #board { display: block; width: 100%; height: auto; max-height: 80vh; cursor: crosshair; user-select: none; }
@@ -236,7 +234,6 @@
   #app .staff-scroll { padding:4px 6px; }
   #app .ex-title { color:#e2c98a; font-family:"Fell",Georgia,serif; font-size:19px; font-weight:400; }
   #app .ex-title .sub { color:#a8a07f; font-size:15px; }
-  #app .score { color:#cdbb8e; font-family:"Fell",Georgia,serif; font-size:15px; }
   /* panel headings as small engraved brass name plates */
   #app .board-card h3, #app .info-card h3, #app .pitch-row h3 { display:inline-block; margin:0 0 10px; padding:3px 12px 2px; color:#2a1c0c; font-family:"Fell",Georgia,serif; font-weight:400; font-size:14px; letter-spacing:.14em;
     background:linear-gradient(#e3ca8e,#b8994f); border:1px solid #4d3b1a; border-radius:3px; box-shadow: inset 0 1px 0 rgba(255,246,215,.6), 0 2px 3px rgba(0,0,0,.45); text-shadow:0 1px 0 rgba(255,244,210,.5); }
@@ -253,7 +250,7 @@
   /* both Exercise Pages, kept clean: no keyboard instructions under Current note */
   #app .info-card .help { display:none; }
   /* and on the Scales and Arpeggios page: no sharps/flats line, no title over the staff, no note count */
-  body.mode-scales #app #khSig, body.mode-scales #app #exTitle, body.mode-scales #app #score { display:none; }
+  body.mode-scales #app #khSig, body.mode-scales #app #exTitle { display:none; }
   #app .heard .val, #app .mini-tuner .mt-note { color:#e6cf92; font-family:"Fell",Georgia,serif; }
   #app .heard .sub, #app .mini-tuner .mt-sub, #app .meter-scale { color:#a8a07f; }
   #app .meter { border:2px solid #8f7646; box-shadow: inset 0 2px 6px rgba(0,0,0,.35), 0 0 0 1px #3d2e14; }
@@ -520,17 +517,17 @@
       <h3>Pitch meter</h3>
       <div class="meter"><div class="mid"></div><div class="needle" id="needle"></div></div>
     </div>
-    <!-- readouts the listening code still writes to, kept out of sight -->
+    <!-- readouts the app still writes to (tools/check.js reads the score), kept out of sight -->
     <div class="tuner-hidden" hidden>
       <span id="heardNote">–</span><span id="heardSub">Microphone off</span><div id="levelBar"></div>
       <div id="verdict"></div><span id="mtNote">–</span><span id="mtSub">Mic off</span><div id="mtNeedle"></div><div id="mtVerdict"></div>
+      <span id="score"></span>
     </div>
     <div class="transport">
       <button id="playBtn" title="Play this note (Space)">▶ Play note</button>
       <button id="playAllBtn" title="Play the whole line (P)">▶▶ Play all</button>
       <button id="newBtn" title="New exercise (Enter)">New exercise</button>
       <span class="spacer"></span>
-      <span class="score" id="score"></span>
       <button id="micBtn" title="Listen with the microphone (M)">🎤 Start listening</button>
     </div>
     <div class="banner" id="banner"></div>

@@ -62,6 +62,7 @@ async function run(name, contextOptions) {
     if (Math.abs(a.y - b.y) > 1 || Math.abs(a.y - c.y) > 1) problems.push('the three buttons under the staff are not on one line');
     if (mic.y < a.y + a.height || mic.width < c.x + c.width - a.x - 1) problems.push('Start listening should be full width below the other buttons');
   }
+  if (await page.isVisible('#score')) problems.push('the note count should not show');
   if (!(await page.isVisible('#newBtn'))) problems.push('the New exercise button should sit with the staff, not in Settings');
   if (!/Pitch meter/i.test(await page.textContent('.pitch-row h3')) || !(await page.isVisible('.pitch-row .meter'))) problems.push('the Pitch meter line under the staff is missing');
   if (await nameCount() !== 0) problems.push('note names still showing after pressing Names');
