@@ -301,6 +301,12 @@ async function runStar(name, contextOptions) {
   if (await shown() !== 3) problems.push(`with help on, the star should show 3 Help Boxes, found ${await shown()}`);
   const cls = id => page.getAttribute(id, 'class');
   if (!/\blit\b/.test(await cls('#hb0'))) problems.push('the "What do you want to do?" box should start lit up');
+  // where the boxes start: level with B flat and E on a wide screen; on a phone, sight reading is below the question box
+  const bb = await page.locator('#hb1').boundingBox(), eb = await page.locator('#hb2').boundingBox(), qb = await page.locator('#hb0').boundingBox();
+  if (page.viewportSize().width > 780) {
+    const level = async (box, i) => { const d = await page.locator('#home .key').nth(i).boundingBox(); const m = box.y + box.height / 2; return m > d.y && m < d.y + d.height; };
+    if (!(await level(bb, 10)) || !(await level(eb, 4))) problems.push('the Help Boxes are not level with the B flat and E diamonds');
+  } else if (bb.y < qb.y + qb.height) problems.push('on a phone the sight reading Help Box is not below the question box');
   if (await page.isVisible('#hb1 .more')) problems.push('the sight reading Help Box should show only its title to start with');
   // tapping a box: the other one goes, and its explanation appears
   await page.click('#hb1'); await page.waitForTimeout(100);

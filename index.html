@@ -341,7 +341,7 @@
 #home .helpbox b{display:block;font-weight:400;letter-spacing:.06em;font-size:15px;margin-bottom:3px;color:#5a2a14}
 #home .helpbox.show{display:block}
 /* the flow chart: the box to follow next is lit up, the others dim; boxes 1 and 2 can be tapped to choose */
-#home #hb1,#home #hb2{pointer-events:auto;cursor:pointer}
+#home #hb1:not(.chosen),#home #hb2:not(.chosen){pointer-events:auto;cursor:pointer}   /* once opened, taps go through to any diamonds behind */
 #home .helpbox{transition:filter .25s,background .25s,box-shadow .25s}
 #home .helpbox.lit{background:linear-gradient(#fffbf1,#f7edd2);border-color:#e3c98a;box-shadow:0 0 0 1px #3d2e14,0 0 18px rgba(255,236,180,.55),0 4px 12px rgba(0,0,0,.5)}
 #home .helpbox.dim{filter:brightness(.66) saturate(.85)}
@@ -2012,8 +2012,8 @@ svg.addEventListener('click',reset);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('view-home'))reset();});
 
 // ---- Help Boxes on the star (while the Help Button is on) ----
-// Before zooming: box 0 (top right, "What do you want to do?") joined by flow-chart lines to box 1 (middle left,
-// sight reading) and box 2 (bottom right, scales), each with an arrow to the nearest diamond. Once a key is picked, box 3 appears under box 1, joined to it, with an arrow to the centre button.
+// Before zooming: box 0 (top right, "What do you want to do?") joined by flow-chart lines to box 1 (left,
+// sight reading) and box 2 (right, scales; lower right on a phone), each with an arrow to the nearest diamond. Once a key is picked, box 3 appears under box 1, joined to it, with an arrow to the centre button.
 // Zoomed in on a diamond: only box 4, to its left, with arrows to the top and bottom halves. Nothing shows mid-animation.
 let choice='', wasOn=false, wasHome=true;   // which branch of the flow chart was tapped ('sight' or 'scales')
 function layoutHelp(){
@@ -2071,10 +2071,16 @@ function layoutHelp(){
   const hidden=[b1,b2,b3].filter(b=>!b.classList.contains('show'));
   hidden.forEach(b=>{b.style.visibility='hidden';b.classList.add('show');});
   const w0=b0.offsetWidth, w1=b1.offsetWidth, w2=b2.offsetWidth, h0=b0.offsetHeight, h1=b1.offsetHeight, h2=b2.offsetHeight, h3=b3.offsetHeight;
+  const open2=b2.classList.contains('chosen'); b2.classList.remove('chosen'); const h2t=b2.offsetHeight; b2.classList.toggle('chosen',open2);   // box 2's height with its title only
   hidden.forEach(b=>{b.classList.remove('show');b.style.visibility='';});
   const s1on=b1.classList.contains('show'), s2on=b2.classList.contains('show'), s3on=b3.classList.contains('show');
-  // Box 0 top right; box 2 bottom right; box 1 (with box 3 under it) middle left on a wide screen, top left on a phone
-  const t0=M, t2=sr.height-M-h2, y1=wide?Math.max(t0+h0+40,cy-20-h1):M, t3=y1+h1+34;
+  // Emily's layout. Box 0 top right. Wide screen: box 1 (with box 3 under it) level with the B flat diamond, box 2 level with
+  // the E diamond. Phone: box 1 on the left just below box 0; box 2 bottom right, raised a little, opening downwards when tapped.
+  const lvl=i=>pt(i,R*.86)[1], t0=M;
+  const t2=wide?Math.min(sr.height-M-h2,lvl(4)-h2/2):Math.min(sr.height-M-h2,sr.height-M-h2t-48);
+  const y1=wide?Math.max(M,lvl(10)-h1/2):t0+h0+22;
+  // on a short phone box 3 would hide the centre button it points at, so there it goes bottom left, below the star
+  const under=wide||y1+h1+20+h3<cy-90, t3=under?y1+h1+(wide?34:20):sr.height-M-h3;
   let x0=sr.width-M-w0, x1=M, x2=sr.width-M-w2;
   if(wide){
     // come in from the corners until they sit a little way over the star's rim, but never over a diamond's point
@@ -2085,8 +2091,7 @@ function layoutHelp(){
     const L=[inner(y1,h1,-1),inner(t3,h3,-1)].filter(v=>v!==null); if(L.length) x1=Math.max(M,Math.min(...L)-w1);
     const X0=inner(t0,h0,1); if(X0!==null) x0=Math.min(x0,Math.max(M,X0));
     const X2=inner(t2,h2,1); if(X2!==null) x2=Math.min(x2,Math.max(M,X2));
-  } else b0.style.maxWidth=Math.max(110,sr.width-3*M-w1-6)+'px';
-  if(!wide) x0=sr.width-M-b0.offsetWidth;
+  }
   b0.style.left=x0+'px'; b0.style.top=t0+'px'; b1.style.left=x1+'px'; b1.style.top=y1+'px';
   b2.style.left=x2+'px'; b2.style.top=t2+'px'; b3.style.left=x1+'px'; b3.style.top=t3+'px';
   const r0=rect(b0), r1=rect(b1), r2=rect(b2);
@@ -2105,20 +2110,26 @@ function layoutHelp(){
     return ps.sort((a,b)=>Math.hypot(a[0]-c[0],a[1]-c[1])-Math.hypot(b[0]-c[0],b[1]-c[1])).slice(0,2).sort((a,b)=>a[1]-b[1]);};
   // only the chosen box points at the star: two arrows, to two diamonds
   if(s1on&&choice==='sight'){
-    // on a phone the question box sits beside this one: the arrows leave low down, pass under it, and drop to diamonds below it
-    const c=wide?[r1.x+r1.w,r1.y+r1.h/2]:[r1.x+r1.w,r1.y+r1.h], [ta,tb]=nearest2(c,wide?p=>p[0]>r1.x+r1.w+12:p=>p[0]>r1.x+r1.w+12&&p[1]>r0.y+r0.h+20);
-    const sa=wide?[r1.x+r1.w+4,r1.y+r1.h*.3]:[r1.x+r1.w+4,Math.max(r0.y+r0.h+10,r1.y+r1.h-26)], sb=wide?[r1.x+r1.w+4,r1.y+r1.h*.7]:[r1.x+r1.w+4,r1.y+r1.h-10];
-    arrow(sa,ta,10,[ta[0],sa[1]]); arrow(sb,tb,10,[tb[0],sb[1]]);
+    // on a phone the arrows leave low down on the right and drop to diamonds clear of the question box;
+    // on a wide screen they go to B flat, beside the box, and E flat, just below it
+    const c=wide?[r1.x+r1.w,r1.y+r1.h/2+30]:[r1.x+r1.w,r1.y+r1.h], [ta,tb]=nearest2(c,wide?p=>p[0]>r1.x+r1.w+12:p=>p[0]>r1.x+r1.w+12&&p[1]>r0.y+r0.h+20);
+    const sa=[r1.x+r1.w+4,Math.max(r0.y+r0.h+10,r1.y+r1.h-26)], sb=[r1.x+r1.w+4,r1.y+r1.h-10];
+    if(wide){ const s2=[r1.x+r1.w+4,r1.y+r1.h*.8]; arrow([r1.x+r1.w+4,r1.y+r1.h/2],ta); arrow(s2,tb,10,[tb[0],s2[1]]); }
+    else { arrow(sa,ta,10,[ta[0],sa[1]]); arrow(sb,tb,10,[tb[0],sb[1]]); }
   }
   if(s2on&&choice==='scales'){
     const c=[r2.x+r2.w/2,r2.y+r2.h/2];
-    nearest2(c,p=>p[1]<r2.y-12).forEach(t=>arrow(exitPt(r2,t),t));
+    if(wide){   // the mirror image of box 1: A, just above the box, and E, beside it
+      const [ta,tb]=nearest2([r2.x,c[1]-30],p=>p[0]<r2.x-12), sa=[r2.x-4,r2.y+r2.h*.2];
+      arrow(sa,ta,10,[ta[0],sa[1]]); arrow([r2.x-4,c[1]],tb);
+    } else nearest2(c,p=>p[1]<r2.y-12).forEach(t=>arrow(exitPt(r2,t),t));
   }
   if(s3on){
     const r3=rect(b3), x=r3.x+r3.w/2;
-    // the flow-chart link from box 1 down to box 3
-    el('path',{class:'link',d:`M${x},${r1.y+r1.h+2}L${x},${r3.y-2}`},lines);
-    el('circle',{cx:x,cy:r1.y+r1.h+2,r:3},lines); el('circle',{cx:x,cy:r3.y-2,r:3},lines);
+    // the flow-chart link from box 1 down to box 3 (round the left edge when box 3 is at the bottom)
+    const y1m=r1.y+r1.h/2, y3m=r3.y+r3.h/2;
+    if(under) link([[x,r1.y+r1.h+2],[x,r3.y-2]]);
+    else link([[r1.x-2,y1m],[3,y1m],[3,y3m],[r3.x-2,y3m]]);
     // the arrow to the centre button, stopping at its rim
     const hb=hubcap.getBoundingClientRect(), hc=[hb.left+hb.width/2-sr.left,hb.top+hb.height/2-sr.top];
     const from=exitPt(r3,hc), L=Math.hypot(hc[0]-from[0],hc[1]-from[1]), rr=hb.width/2+6;
