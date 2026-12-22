@@ -742,6 +742,42 @@ function computeFingerings(notes) {
   });
 }
 
+// Fingerings checked by a cellist (Emily, as taught for ABRSM), used instead of the ones worked out above.
+// Two octaves going up; coming down is the same in reverse, and one octave is the first half.
+// Written string by string: the finger for each note, 0 = open string, x = that finger stretches,
+// @n = the hand moves so that its 1st finger sits n semitones above the open string (it starts in 1st position, @2).
+const CHECKED_FINGERINGS = {
+  Eb: {
+    scale:    'C: 2 4 | G: 0 x1 2 4 | D: 0 x1 2 1@5 2 4 | A: 1@3 3 4',
+    arpeggio: 'C: 2 | G: 0 2 | D: x1 1@5 4 | A: 2',
+  },
+  cm: {
+    harmonic: 'C: 0 1 2 4 | G: 0 x1 3 4 | D: 0 x1 2 4 x1@7 3 4',
+    arpeggio: 'C: 0 2 | G: 0 4 | D: x1 4 | A: 2',
+  },
+};
+// The checked fingering for a whole line of notes, or null if there isn't one for it.
+function checkedFingerings(key, what, octs, notes) {
+  const text = octs <= 2 && CHECKED_FINGERINGS[key.id] && CHECKED_FINGERINGS[key.id][what];
+  if (!text) return null;
+  const up = [];
+  let base = 2;
+  text.split('|').forEach(part => {
+    const [name, fingers] = part.trim().split(': ');
+    const si = STRINGS.findIndex(s => s.name === name);
+    fingers.split(' ').forEach(t => {
+      const [, x, finger, , move] = t.match(/^(x?)([0-4])(@(\d+))?$/);
+      if (move) base = +move;
+      up.push({ si, base, finger, ext: !x ? '' : finger === '1' ? 'backward extension' : 'forward extension' });
+    });
+  });
+  const top = (notes.length - 1) / 2;   // the line goes up to its middle note and back down
+  return notes.map((note, i) => {
+    const f = up[i <= top ? i : 2 * top - i];
+    return { ...f, n: note.midi - STRINGS[f.si].midi };
+  });
+}
+
 // ---------- Exercise generation ----------
 function generate() {
   if (settings.tab === 'scales') { generateScale(); return; }
@@ -832,7 +868,7 @@ function generateScale() {
   sub.textContent = `· ${octs} octave${octs > 1 ? 's' : ''}, up and down · ${notes.length} notes${tooHigh}`;
   $('exTitle').append(sub);
   showKeyHead(key);
-  startLine(key, notes, clefs);
+  startLine(key, notes, clefs, checkedFingerings(key, arp ? 'arpeggio' : key.minor ? form : 'scale', octs, notes));
 }
 
 // The big title on the Scales page: the key's name and its key signature on a little bass staff
@@ -861,12 +897,12 @@ function drawKeySig(svg, key) {
   TOP = saveTop; BOTTOM = saveBottom;
 }
 
-function startLine(key, notes, clefs) {
+function startLine(key, notes, clefs, fings) {
   state.key = key;
   state.clef = clefs[0];
   state.clefs = clefs;
   state.notes = notes;
-  state.fings = computeFingerings(state.notes);
+  state.fings = fings || computeFingerings(state.notes);
   const out = notes;
   state.status = out.map(() => 'pending');
   state.missed = out.map(() => false);

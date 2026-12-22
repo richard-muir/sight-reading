@@ -210,6 +210,16 @@ async function runScales(name, contextOptions) {
   // every key draws without errors, in every form
   const keys = ['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B','cm','c#m','dm','ebm','em','fm','f#m','gm','g#m','am','bbm','bm','Gb','d#m'];
   for (const k of keys) for (const t of ['scale', 'arpeggio']) { await setKey(k); await setType(t); }
+  // fingerings checked by Emily (ABRSM): the finger under each note going up two octaves, then the same coming down
+  const checked = [
+    ['Eb', 'scale', '2 4 0 1 2 4 0 1 2 1 2 4 1 3 4'], ['Eb', 'arpeggio', '2 0 2 1 1 4 2'],
+    ['cm', 'scale', '0 1 2 4 0 1 3 4 0 1 2 4 1 3 4'], ['cm', 'arpeggio', '0 2 0 4 1 4 2'],
+  ];
+  for (const [k, t, up] of checked) {
+    await setKey(k); await setType(t);
+    const want = up.split(' '), got = await page.locator('#staff .note-g text.fg').allTextContents();
+    if (got.join(' ') !== want.concat(want.slice(0, -1).reverse()).join(' ')) problems.push(`${k} ${t}: expected fingers ${up} and back, found ${got.join(' ')}`);
+  }
   await setKey('am'); await setType('scale');
   await page.click('#settingsBtn');
   const minorShown = await page.isVisible('#scMinor');
