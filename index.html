@@ -65,10 +65,14 @@
     .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px 12px; }
     .controls select, .controls input[type=number] { width: 100%; }
     .controls label.check { padding-bottom: 0; font-size: 13px; }
-    /* Play note, Play all and New exercise / Start again share one line; Start listening is full width below */
+    /* Play note, Play all and New exercise share one line; Start listening is full width below */
     .transport { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 6px; }
     .transport button { padding: 9px 2px; white-space: nowrap; justify-content: center; text-align: center; }
     #app .transport button:not(#micBtn) { font-size: clamp(13px, 4vw, 16px); }
+    /* Scales and Arpeggios has four: Play note and Start again, then Play once and Play continuous */
+    body.mode-scales .transport { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    body.mode-scales #newBtn { order: 1; }
+    body.mode-scales #playAllBtn, body.mode-scales #playLoopBtn { order: 2; }
     .transport .spacer { display: none; }
     #micBtn { order: 10; grid-column: 1 / -1; justify-content: center; }
   }
@@ -558,6 +562,7 @@
     <div class="transport">
       <button id="playBtn" title="Play this note (Space)">▶ Play note</button>
       <button id="playAllBtn" title="Play the whole line (P)">▶▶ Play all</button>
+      <button id="playLoopBtn" class="scale-ctl" title="Play it round and round until you press Stop">↻ Play continuous</button>
       <button id="newBtn" title="New exercise (Enter)">New exercise</button>
       <span class="spacer"></span>
       <button id="micBtn" title="Listen with the microphone (M)">🎤 Start listening</button>
@@ -897,6 +902,7 @@ function sightFingerings(key, notes, highest) {
 
 // ---------- Exercise generation ----------
 function generate() {
+  stopPlayAll();                             // a new line of notes: stop playing the old one
   if (settings.tab === 'scales') { generateScale(); return; }
   const level = LEVELS.find(l => l.id === settings.level);
   const pickId = STAR_KEYS[Math.floor(Math.random() * STAR_KEYS.length)];   // one of the star's keys, at random
@@ -1228,9 +1234,11 @@ function renderStaff() {
     // once it passes the middle (or goes off the left), slide it back to about a fifth of the way across.
     // Never slide past the end of the staff: once the end is on screen the staff stays still
     // and the last notes carry on across the right half.
-    if (cx < box.scrollLeft + 30 || cx > box.scrollLeft + box.clientWidth / 2) {
+    // Going back to the first notes goes all the way back, so the clef and key signature show again.
+    const half = box.clientWidth / 2;
+    if (cx < box.scrollLeft + 30 || cx > box.scrollLeft + half || (state.idx === 0 && box.scrollLeft > 0)) {
       const end = box.scrollWidth - box.clientWidth;
-      box.scrollTo({ left: Math.min(end, Math.max(0, cx - box.clientWidth * 0.2)), behavior: 'smooth' });
+      box.scrollTo({ left: cx <= half ? 0 : Math.min(end, cx - box.clientWidth * 0.2), behavior: 'smooth' });
     }
   }
 }
@@ -1499,27 +1507,70 @@ function playCurrent() {
   if (note) playMidi(note.midi);
 }
 
-let playAllTimers = [];
+// a metronome tick: a very short, dry, woody click
+function playTick() {
+  const ac = audio(), t0 = ac.currentTime + 0.02;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(1900, t0); o.frequency.exponentialRampToValueAtTime(1100, t0 + 0.03);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.06);
+  o.connect(g).connect(ac.destination);
+  o.start(t0); o.stop(t0 + 0.07);
+  suppressUntil = Math.max(suppressUntil, performance.now() + 300);   // the microphone ignores it
+}
+// Playing the whole line. Sight Reading has one button, "Play all"; Scales and Arpeggios has two,
+// "Play once" (the same button) and "Play continuous", which goes round and round until Stop.
+let playAllTimers = [], playingBtn = null, wakeLock = null;
 function stopPlayAll() {
   playAllTimers.forEach(clearTimeout); playAllTimers = [];
-  $('playAllBtn').textContent = '▶▶ Play all';
+  playingBtn = null;
+  $('playAllBtn').textContent = document.body.classList.contains('mode-scales') ? '▶▶ Play once' : '▶▶ Play all';
+  $('playLoopBtn').textContent = '↻ Play continuous';
+  $('playAllBtn').style.minWidth = $('playLoopBtn').style.minWidth = '';
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
 }
-function playAll() {
-  if (playAllTimers.length) { stopPlayAll(); return; }
-  const beat = 60 / Math.max(30, Math.min(200, settings.bpm));
+// a phone that dims and locks itself would cut continuous play short, so ask it to stay awake (where it can)
+async function keepAwake(btn) {
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (playingBtn === btn && !wakeLock) wakeLock = lock; else lock.release();
+  } catch (e) { /* not available: play on regardless */ }
+}
+function playAll(loop) {
+  const btn = $(loop ? 'playLoopBtn' : 'playAllBtn');
+  const wasPlaying = playingBtn === btn;
+  stopPlayAll();
+  if (wasPlaying) return;                    // the button said Stop
+  btn.style.minWidth = btn.offsetWidth + 'px';   // keep its width while it shows 4, 3, 2, 1 and Stop
+  playingBtn = btn;
+  if (loop) keepAwake(btn);
+  const beat = () => 60000 / Math.max(30, Math.min(200, settings.bpm));
   const start = state.idx >= state.notes.length - 1 ? 0 : state.idx;
-  // a 4-second count-in (4, 3, 2, 1 on the button) to get into position; pressing the button again cancels it
-  const COUNT = 4, lead = COUNT * 1000;
-  for (let c = COUNT; c >= 1; c--) playAllTimers.push(setTimeout(() => { $('playAllBtn').textContent = String(c); }, (COUNT - c) * 1000));
-  playAllTimers.push(setTimeout(() => { $('playAllBtn').textContent = '■ Stop'; }, lead));
-  for (let i = start; i < state.notes.length; i++) {
-    const k = i - start;
-    playAllTimers.push(setTimeout(() => {
-      state.idx = i; render();
-      playMidi(state.notes[i].midi, beat * 0.92);
-    }, lead + k * beat * 1000));
-  }
-  playAllTimers.push(setTimeout(stopPlayAll, lead + (state.notes.length - start) * beat * 1000));
+  // a count-in (4, 3, 2, 1 on the button) to get into position; pressing the button again cancels it.
+  // Scales and Arpeggios: four metronome ticks at the chosen speed. Sight Reading: four silent seconds.
+  const scales = document.body.classList.contains('mode-scales');
+  const COUNT = 4, step = scales ? beat() : 1000, lead = COUNT * step;
+  let due = performance.now() + lead;        // when the next note should sound
+  for (let c = COUNT; c >= 1; c--) playAllTimers.push(setTimeout(() => { btn.textContent = String(c); if (scales) playTick(); }, (COUNT - c) * step));
+  const playNote = i => {
+    const last = i === state.notes.length - 1, ms = beat(), now = performance.now();
+    btn.textContent = '■ Stop';
+    state.idx = i; render();
+    playMidi(state.notes[i].midi, ms / 1000 * 0.92);
+    due = Math.max(due + ms, now);           // keeps steady time, without a rush of notes after a hold-up
+    playAllTimers = [setTimeout(() => {
+      if (!last) playNote(i + 1);
+      else if (loop) playNote(1);            // the last note was also the first of the next time round
+      else {
+        stopPlayAll();
+        if (scales) { state.idx = 0; render(); }   // back to the beginning, ready for another go
+      }
+    }, due - now)];
+    // while that shared note sounds, go back to the beginning of the staff
+    if (last && loop) playAllTimers.push(setTimeout(() => { state.idx = 0; render(); }, ms * 0.25));
+  };
+  playAllTimers.push(setTimeout(() => playNote(start), lead));
 }
 
 // ---------- Microphone pitch detection (YIN) ----------
@@ -1798,7 +1849,7 @@ bind('level', 'level', String, true);
   if (!k || k === settings.scKey) return;   // already pressed
   settings.scKey = k; saveSettings(); syncKeyEnabled();
   history.replaceState(null, '', '#scales?key=' + encodeURIComponent(k));   // so a reload keeps the choice
-  stopPlayAll(); generate();
+  generate();
 }));
 bind('scMinor', 'scMinor', String, true);
 bind('scOct', 'scOct', Number, true);
@@ -1865,12 +1916,13 @@ function setTab(tab, regen = true) {
   $('newBtn').textContent = sc ? 'Start again' : 'New exercise';
   $('newBtn').title = sc ? 'Start the scale again (Enter)' : 'New exercise (Enter)';
   $('enterHelp').textContent = sc ? 'start again' : 'new exercise';
-  if (regen) { stopPlayAll(); generate(); }
+  if (regen) generate();
 }
 
-$('newBtn').addEventListener('click', () => { stopPlayAll(); generate(); });
+$('newBtn').addEventListener('click', () => { generate(); });
 $('playBtn').addEventListener('click', playCurrent);
-$('playAllBtn').addEventListener('click', playAll);
+$('playAllBtn').addEventListener('click', () => playAll(false));
+$('playLoopBtn').addEventListener('click', () => playAll(true));
 $('micBtn').addEventListener('click', toggleMic);
 
 document.addEventListener('keydown', e => {
@@ -1880,9 +1932,9 @@ document.addEventListener('keydown', e => {
   if (k === ' ') { e.preventDefault(); playCurrent(); }
   else if (k === 'ArrowRight') { e.preventDefault(); goTo(state.idx + 1); }
   else if (k === 'ArrowLeft') { e.preventDefault(); goTo(state.idx - 1); }
-  else if (k === 'Enter') { e.preventDefault(); stopPlayAll(); generate(); }
+  else if (k === 'Enter') { e.preventDefault(); generate(); }
   else if (k === 'm' || k === 'M') toggleMic();
-  else if (k === 'p' || k === 'P') playAll();
+  else if (k === 'p' || k === 'P') playAll(false);
   else if (k === 'n' || k === 'N') toggleNames();
   else if (k === 'f' || k === 'F') cycleHint('fingers');
 });
