@@ -158,7 +158,7 @@ async function run(name, contextOptions) {
   if (!(await page.isVisible('#newBtn'))) problems.push('the New exercise button should sit with the staff, not in Settings');
   if (!/Pitch meter/i.test(await page.textContent('.pitch-row h3')) || !(await page.isVisible('.pitch-row .meter'))) problems.push('the Pitch meter line under the staff is missing');
   if (await nameCount() !== 0) problems.push('note names still showing after pressing Names');
-  if ((await page.textContent('#bigNote')).trim() !== '?') problems.push('the Current note box still names the note with names off');
+  if ((await page.textContent('#bigNote')).trim() !== '?') problems.push('the current note is still named with names off');
   await page.reload();
   if (await nameCount() !== 0) problems.push('note names came back after a reload');
   await page.keyboard.press('n');

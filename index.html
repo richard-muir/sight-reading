@@ -254,7 +254,34 @@
   #app .pitch-row { display:flex; align-items:center; gap:14px; margin-top:12px; }
   #app .pitch-row h3 { flex:none; margin:0; }
   #app .pitch-row .meter { flex:1; margin:0; height:28px; }
-  /* both Exercise Pages, kept clean: no keyboard instructions under Current note */
+  /* the STATS panel: a title, three numbers, the tricky notes and a progress graph in an ivory window */
+  #app .st-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  #app .st-mock { font-family:"Fell",Georgia,serif; font-style:italic; font-size:15px; color:#0b2c33; background:#e2c98a; border-radius:10px; padding:1px 11px; }
+  #app .st-title { margin:4px 0 0; font-family:"Fell",Georgia,serif; font-weight:400; font-size:34px; line-height:1.1; color:#e6cf92; text-shadow:0 2px 0 #000; }
+  #app .st-sub { margin:4px 0 0; font-family:"Fell",Georgia,serif; font-size:19px; color:#cfc4a0; }
+  #app .st-none { margin:22px 0 8px; font-family:"Fell",Georgia,serif; font-size:19px; color:#f0e4c4; }
+  #app .st-tiles { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; margin:18px 0 0; }
+  #app .st-tiles > div { padding:9px 14px 10px; border-radius:6px; background:rgba(3,16,18,.38); box-shadow:inset 0 0 0 1px rgba(200,171,108,.4); }
+  #app .st-tiles dt, #app .info-card h4 { margin:0; font-family:"Fell",Georgia,serif; font-weight:400; font-size:15px; letter-spacing:.1em; text-transform:uppercase; color:#cdb87f; }
+  #app .st-tiles dd { margin:2px 0 0; font:700 36px/1.1 Georgia,"Times New Roman",serif; color:#f5ead0; }
+  #app .info-card h4 span { letter-spacing:0; text-transform:none; font-style:italic; color:#b5ac8b; margin-left:6px; }
+  #app .st-tricky { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin:18px 0; }
+  #app .st-tricky ul { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
+  #app .st-tricky li { display:flex; align-items:baseline; gap:8px; padding:4px 12px; border-radius:6px; color:#2a1c0c; background:linear-gradient(#f7efda,#efe4c8); box-shadow:inset 0 0 0 1px #8f7646; font-size:13px; }
+  #app .st-tricky li b { font:700 21px/1.2 Georgia,"Times New Roman",serif; }
+  #app .st-graph { position:relative; margin-top:8px; border-radius:6px; background:#f3ead1; box-shadow:inset 0 0 0 2px #8f7646, inset 0 0 0 3px #3d2e14; }
+  #app .st-graph svg { display:block; width:100%; height:250px; touch-action:pan-y; }
+  #app .st-graph text { font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; fill:#5d5140; }
+  #app .st-tip { position:absolute; top:8px; transform:translateX(-50%); padding:3px 9px; border-radius:5px; background:#1f1508; color:#f3e3b3; font-size:13px; white-space:nowrap; pointer-events:none; }
+  #app .st-tip b { color:#fff; font-size:15px; margin-right:6px; }
+  @media (max-width: 760px) {
+    #app .st-title { font-size:28px; } #app .st-sub { font-size:17px; }
+    #app .st-tiles { gap:7px; } #app .st-tiles > div { padding:8px 9px; display:flex; flex-direction:column; justify-content:space-between; }
+    #app .st-tiles dt { font-size:12.5px; letter-spacing:.05em; line-height:1.2; } #app .st-tiles dd { font-size:27px; }
+    #app .st-graph svg { height:210px; }
+    #app .info-card h4 span { display:block; margin:0; }
+  }
+  /* both Exercise Pages, kept clean: no keyboard instructions in the Stats box */
   #app .info-card .help { display:none; }
   /* and on the Scales and Arpeggios page: no sharps/flats line, no title over the staff, no note count */
   body.mode-scales #app #khSig, body.mode-scales #app #exTitle { display:none; }
@@ -529,9 +556,9 @@
     </label>
     <label>Tolerance
       <select id="tol">
-        <option value="15">±15 cents (strict)</option>
-        <option value="25" selected>±25 cents</option>
-        <option value="40">±40 cents (relaxed)</option>
+        <option value="40">EASY (±40 cents)</option>
+        <option value="25" selected>MEDIUM (±25 cents)</option>
+        <option value="15">HARD (±15 cents)</option>
       </select>
     </label>
     <label>A4 =
@@ -577,15 +604,27 @@
       <h3>Fingerboard</h3>
       <svg id="board" viewBox="0 0 300 710" preserveAspectRatio="xMidYMin meet" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>
-    <div class="card info-card">
-      <h3>Current note</h3>
-      <div class="bignote" id="bigNote">–</div>
-      <dl class="facts">
-        <dt>String</dt><dd id="fString">–</dd>
-        <dt>Finger</dt><dd id="fFinger">–</dd>
-        <dt>Position</dt><dd id="fPos">–</dd>
-        <dt>Frequency</dt><dd id="fFreq">–</dd>
-      </dl>
+    <!-- STATS: how you have done on exactly this scale, arpeggio or choice of keys, at these settings -->
+    <div class="card info-card" id="stats">
+      <div class="st-top"><h3>Stats</h3><span class="st-mock">Example numbers</span></div>
+      <h2 class="st-title" id="stTitle"></h2>
+      <p class="st-sub" id="stSub"></p>
+      <p class="st-none" id="stNone">No plays yet. Play it all the way to the end to get your first score.</p>
+      <div id="stBody">
+        <dl class="st-tiles">
+          <div><dt>Plays</dt><dd id="stPlays"></dd></div>
+          <div><dt>Last score</dt><dd id="stLast"></dd></div>
+          <div><dt>Average score</dt><dd id="stAvg"></dd></div>
+        </dl>
+        <div class="st-tricky"><h4>Tricky notes</h4><ul id="stTricky"></ul></div>
+        <h4>Progress <span>notes hit first time, play by play</span></h4>
+        <div class="st-graph"><svg id="stGraph" role="img" xmlns="http://www.w3.org/2000/svg"></svg><div class="st-tip" id="stTip" hidden></div></div>
+      </div>
+      <!-- the current note's details, kept out of sight: the app still writes them and tools/check.js reads them -->
+      <div hidden>
+        <div class="bignote" id="bigNote">–</div>
+        <span id="fString"></span><span id="fFinger"></span><span id="fPos"></span><span id="fFreq"></span>
+      </div>
       <div class="help">
         <kbd>Space</kbd> play note · <kbd>←</kbd>/<kbd>→</kbd> move · <kbd>P</kbd> play all · <kbd>N</kbd> note names on/off · <kbd>M</kbd> microphone · <kbd>Enter</kbd> <span id="enterHelp">new exercise</span>.
         Click a note on the staff to jump to it, or click the fingerboard to hear any spot.
@@ -1416,12 +1455,113 @@ function renderInfo() {
   $('fPos').textContent = show ? (f.n === 0 ? '—' : posName(f)) : '?';
   $('fFreq').textContent = showName ? `${midiToFreq(note.midi).toFixed(1)} Hz` : '?';
   renderScore();
+  renderStats();
 }
 function renderScore() {
   const done = state.status.filter(s => s !== 'pending').length;
   const first = state.status.filter(s => s === 'correct').length;
   $('score').textContent = `Note ${state.idx + 1} of ${state.notes.length} · ${first}/${done} first try`;
 }
+
+// ---------- Stats ----------
+const TOL_WORDS = { 40:'EASY', 25:'MEDIUM', 15:'HARD' };
+// What the numbers belong to: this scale or arpeggio, octaves and tolerance;
+// on Sight Reading, the keys picked on the star, the level and the tolerance.
+function statsFor() {
+  const tol = TOL_WORDS[settings.tol] || `±${settings.tol} cents`;
+  if (settings.tab === 'scales') {
+    const k = SCALE_KEYS.find(x => x.id === settings.scKey) || SCALE_KEYS[0];
+    const arp = settings.scType === 'arpeggio', octs = octavesFit(k, settings.scOct);
+    const title = arp ? `${k.name} arpeggio` : k.minor ? `${k.name.replace(' minor', '')} ${settings.scMinor} minor scale` : `${k.name} scale`;
+    return { title, sub: `${octs} octave${octs > 1 ? 's' : ''} · ${tol}`, octs };
+  }
+  const level = LEVELS.find(l => l.id === settings.level) || LEVELS[0];
+  const names = STAR_KEYS.map(id => KEYS.find(k => k.id === id).label);
+  const title = names.length === KEYS.length ? 'All 12 keys' : names.length > 2 ? `${names.length} pairs of keys` : names.join(' · ');
+  return { title, sub: `${level.name} · ${tol}`, octs: 0 };
+}
+// MOCK-UP ONLY: made-up results, the same each time for the same exercise. Nothing is saved yet.
+// To be replaced by the real saved scores: { scores: [percent for each finished play], tricky: [{ name, missed: percent }] }
+function exampleStats(what) {
+  if (what.octs === 3) return { scores: [], tricky: [] };      // shows how the box looks before the first play
+  let h = 2166136261;
+  for (const c of what.title + what.sub) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x6D2B79F5 | 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+  const plays = 6 + Math.floor(rnd() * 25), from = 38 + rnd() * 22, gain = 18 + rnd() * 22, total = state.notes.length || 12;
+  const scores = Array.from({ length: plays }, (_, i) => {
+    const pc = Math.min(100, from + gain * i / plays + (rnd() - .5) * 24);
+    return Math.round(Math.round(pc / 100 * total) / total * 100);
+  });
+  const pool = [...new Set(state.notes.map(n => noteName(n)))], tricky = [];
+  for (let missed = 62; tricky.length < 3 && pool.length; missed -= 8 + Math.floor(rnd() * 9))
+    tricky.push({ name: pool.splice(Math.floor(rnd() * pool.length), 1)[0], missed });
+  return { scores, tricky };
+}
+let statsShown = '', statsNow = null;
+function renderStats() {
+  const what = statsFor(), id = what.title + '|' + what.sub;
+  if (id === statsShown) return;                // the same exercise: nothing to redraw
+  statsShown = id;
+  statsNow = exampleStats(what);
+  const { scores, tricky } = statsNow;
+  $('stTitle').textContent = what.title;
+  $('stSub').textContent = what.sub;
+  $('stNone').hidden = scores.length > 0;
+  $('stBody').hidden = !scores.length;
+  if (!scores.length) return;
+  statsNow.avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+  $('stPlays').textContent = scores.length;
+  $('stLast').textContent = scores[scores.length - 1] + '%';
+  $('stAvg').textContent = statsNow.avg + '%';
+  $('stTricky').replaceChildren(...tricky.map(t => {
+    const li = document.createElement('li'), b = document.createElement('b');
+    b.textContent = t.name;
+    li.append(b, `missed ${t.missed}%`);
+    return li;
+  }));
+  drawStatsGraph();
+}
+// One dot for each play, evenly spaced whatever the dates, with a dashed line at the average
+function drawStatsGraph(at = -1) {
+  const svg = $('stGraph'), W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !statsNow || !statsNow.scores.length) return;
+  const { scores, avg } = statsNow, n = scores.length;
+  const L = 50, R = W - 70, T = 18, B = H - 42;
+  const x = i => n === 1 ? (L + R) / 2 : L + 8 + i * (R - L - 16) / (n - 1), y = v => B - v / 100 * (B - T);
+  const text = (tx, ty, s, anchor = 'middle') => { el('text', { x: tx, y: ty, 'text-anchor': anchor }, svg).textContent = s; };
+  svg.innerHTML = '';
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('aria-label', `Progress graph. Score for each play: ${scores.map(s => s + '%').join(', ')}. Average ${avg}%.`);
+  for (const v of [0, 25, 50, 75, 100]) {
+    el('line', { x1: L, x2: R, y1: y(v), y2: y(v), stroke: v ? '#dccfae' : '#8f8266', 'stroke-width': 1 }, svg);
+    text(L - 7, y(v) + 4, v + '%', 'end');
+  }
+  const every = [1, 2, 5, 10, 20, 50, 100].find(s => n / s <= Math.max(4, (R - L) / 45)) || 200;
+  scores.forEach((_, i) => { if (every === 1 || (i + 1) % every === 0 || (i === 0 && every > 2)) text(x(i), B + 17, i + 1); });
+  text((L + R) / 2, H - 9, 'Plays');
+  el('line', { class: 'avg', x1: L, x2: R, y1: y(avg), y2: y(avg), stroke: '#5d5140', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }, svg);
+  text(R + 7, y(avg) - 2, 'Average', 'start'); text(R + 7, y(avg) + 13, avg + '%', 'start');
+  if (at >= 0) el('line', { x1: x(at), x2: x(at), y1: T, y2: B, stroke: '#8f8266', 'stroke-width': 1 }, svg);
+  el('path', { d: scores.map((s, i) => (i ? 'L' : 'M') + x(i) + ',' + y(s)).join(''), fill: 'none', stroke: '#176575', 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+  const dot = n > 1 && (R - L) / n < 10 ? 2.5 : 4.5;
+  scores.forEach((s, i) => el('circle', { class: 'play', cx: x(i), cy: y(s), r: i === at ? 6.5 : dot, fill: '#176575', stroke: '#f3ead1', 'stroke-width': i === at || dot > 3 ? 2 : 0 }, svg));
+  const tip = $('stTip');
+  tip.hidden = at < 0;
+  if (at >= 0) {
+    const b = document.createElement('b'); b.textContent = scores[at] + '%';
+    tip.replaceChildren(b, `play ${at + 1}`);
+    tip.style.left = Math.max(56, Math.min(W - 56, x(at))) + 'px';
+    tip.style.top = (y(scores[at]) > 60 ? y(scores[at]) - 42 : y(scores[at]) + 14) + 'px';
+  }
+}
+// pointing at (or tapping) the graph shows the nearest play's score
+['pointermove', 'pointerdown'].forEach(ev => $('stGraph').addEventListener(ev, e => {
+  const near = [...$('stGraph').querySelectorAll('.play')].map(c => Math.abs(c.getBoundingClientRect().x + c.getBoundingClientRect().width / 2 - e.clientX));
+  drawStatsGraph(near.indexOf(Math.min(...near)));
+}));
+$('stGraph').addEventListener('pointerleave', () => drawStatsGraph());
+new ResizeObserver(() => drawStatsGraph()).observe($('stGraph').parentElement);
+
 function render() { renderStaff(); renderBoard(); renderInfo(); }
 // turning the phone changes the room there is for the staff, so draw it again to fit
 let drawnWide = innerWidth;

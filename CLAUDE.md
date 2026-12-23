@@ -53,7 +53,8 @@ The practice app's script, in this order:
 - **Exercise generation**: `generate` builds a line of notes from the level's range and the key's scale.
 - **Staff rendering** (`renderStaff`): SVG staff, clefs drawn as paths, key and time signatures, notes, ledger lines.
 - **Fingerboard rendering** (`renderBoard`): SVG fingerboard. Note positions follow the string physics, `1 - 2^(-n/12)`. On Scales and Arpeggios, `renderScaleSpots` draws every note of the line as a named blue circle, the current one green; Sight Reading shows only the current note's finger.
-- **Info panel**, **reference tone** (`playMidi`, Web Audio), **microphone pitch detection** (`yin`, `micLoop`, `evaluate`, `success`), then **controls** and keyboard shortcuts.
+- **Stats** (`renderStats`, `#stats`): the STATS box. MOCK-UP: `exampleStats` makes the numbers up and nothing is saved yet, so don't go live until it is replaced by real saved scores and the "Example numbers" label is removed.
+- **Info panel** (now hidden readouts, which `tools/check.js` reads), **reference tone** (`playMidi`, Web Audio), **microphone pitch detection** (`yin`, `micLoop`, `evaluate`, `success`), then **controls** and keyboard shortcuts.
 
 Things to keep working:
 
