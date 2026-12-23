@@ -58,6 +58,64 @@ async function checkStaffScroll(page) {
   return problems;
 }
 
+// Play once and Play continuous on Scales and Arpeggios, listening in on every note that sounds.
+// Continuous: the last note is played once, doubles as the first of the next time round,
+// and the staff slides back to its beginning while it sounds.
+async function checkPlayButtons(page) {
+  const problems = [], label = async id => (await page.textContent(id)).trim();
+  const setBpm = v => page.evaluate(v => { const b = document.getElementById('bpm'); b.value = v; b.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+  if (!/Play once$/.test(await label('#playAllBtn')) || !/Play continuous$/.test(await label('#playLoopBtn'))) problems.push('the buttons should say Play once and Play continuous');
+  await page.click('#btnArp'); await page.click('#newBtn'); await setBpm(120);
+  const n = await page.locator('#staff .note-g').count();
+  await page.evaluate(() => {
+    // each note uses exactly one looping noise source, so its start marks one note
+    const start = AudioBufferSourceNode.prototype.start;
+    window.__played = [];
+    AudioBufferSourceNode.prototype.start = function (...a) {
+      const t = performance.now(), hz = document.getElementById('fFreq').textContent, seen = { t, hz };
+      window.__played.push(seen);
+      setTimeout(() => { seen.left = document.querySelector('.staff-scroll').scrollLeft; }, 470);
+      return start.apply(this, a);
+    };
+    // the count-in ticks are the only triangle waves
+    const ostart = OscillatorNode.prototype.start;
+    window.__ticks = [];
+    OscillatorNode.prototype.start = function (...a) {
+      if (this.type === 'triangle') window.__ticks.push({ t: performance.now(), label: document.querySelector('#playLoopBtn').textContent });
+      return ostart.apply(this, a);
+    };
+  });
+  await page.click('#playLoopBtn');
+  await page.waitForTimeout(2200);
+  const ticks = await page.evaluate(() => window.__ticks), first = await page.evaluate(() => window.__played[0].t);
+  if (ticks.map(t => t.label).join() !== '4,3,2,1') problems.push(`the count-in should tick on 4, 3, 2, 1, found "${ticks.map(t => t.label).join()}"`);
+  [...ticks.map(t => t.t), first].forEach((t, i, a) => { if (i && Math.abs(t - a[i - 1] - 500) > 200) problems.push(`the count-in is not at the chosen speed (${Math.round(t - a[i - 1])}ms)`); });
+  if (!/Stop/.test(await label('#playLoopBtn')) || !/Play once/.test(await label('#playAllBtn'))) problems.push('only the Play continuous button should turn into Stop');
+  await page.waitForTimeout((2 * n + 1) * 500);
+  await page.click('#playLoopBtn');
+  const heard = await page.evaluate(() => window.__played);
+  const line = heard.slice(0, n).map(h => h.hz), lap = n - 1;
+  if (heard.length < 2 * n) problems.push(`continuous play stopped after ${heard.length} notes`);
+  heard.forEach((h, i) => { if (h.hz !== line[i % lap]) problems.push(`continuous play: note ${i + 1} was ${h.hz}, expected ${line[i % lap]}`); });
+  for (let i = 1; i < heard.length; i++) if (Math.abs(heard[i].t - heard[i - 1].t - 500) > 200) problems.push(`continuous play: an uneven gap before note ${i + 1} (${Math.round(heard[i].t - heard[i - 1].t)}ms)`);
+  if (heard[lap] && heard[lap].left > 5) problems.push(`the staff was not back at its beginning during the last note (${heard[lap].left}px)`);
+  await page.waitForTimeout(1200);
+  if (await page.evaluate(() => window.__played.length) > heard.length || !/Play continuous/.test(await label('#playLoopBtn'))) problems.push('Stop did not stop continuous play');
+  // Play once: the whole line, then it stops by itself
+  await page.click('#newBtn'); await page.evaluate(() => { window.__played = []; });
+  await page.click('#playAllBtn');
+  await page.waitForTimeout(2000 + (n + 2) * 500);
+  const once = await page.evaluate(() => window.__played.length);
+  if (once !== n || !/Play once/.test(await label('#playAllBtn'))) problems.push(`Play once played ${once} of ${n} notes, or did not stop`);
+  const rest = await page.evaluate(() => ({ score: document.getElementById('score').textContent, left: document.querySelector('.staff-scroll').scrollLeft }));
+  if (!/^Note 1 /.test(rest.score) || rest.left > 5) problems.push(`after Play once the staff should be back at the beginning: ${JSON.stringify(rest)}`);
+  // changing to the scale while it plays stops it
+  await page.click('#playLoopBtn'); await page.click('#btnScale');
+  if (!/Play continuous/.test(await label('#playLoopBtn'))) problems.push('changing to the scale did not stop continuous play');
+  await setBpm(60);
+  return problems;
+}
+
 async function run(name, contextOptions) {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const context = await browser.newContext(contextOptions);
@@ -169,17 +227,30 @@ async function run(name, contextOptions) {
   const verdict = await page.textContent('#verdict');
   if (!/too high/.test(verdict)) problems.push(`a wrong note gave the verdict "${verdict}"`);
 
-  // Play all counts in 4, 3, 2, 1 on its button before the first note, then shows Stop
+  // Play all counts in 4, 3, 2, 1 with a tick on each at the chosen speed, then shows Stop, plays once and stays at the end
   await page.click('#micBtn');
-  await page.click('#playAllBtn'); await page.waitForTimeout(100);
-  const c1 = (await page.textContent('#playAllBtn')).trim();
-  await page.waitForTimeout(1000);
-  const c2 = (await page.textContent('#playAllBtn')).trim();
-  await page.waitForTimeout(3100);
-  const c3 = (await page.textContent('#playAllBtn')).trim();
-  if (c1 !== '4' || c2 !== '3' || !/Stop/.test(c3)) problems.push(`Play all count-in showed "${c1}", "${c2}", then "${c3}"`);
+  await page.evaluate(() => {
+    const b = document.getElementById('bpm'); b.value = 120; b.dispatchEvent(new Event('change', { bubbles: true }));
+    const start = OscillatorNode.prototype.start;   // the ticks are the only triangle waves
+    window.__ticks = [];
+    OscillatorNode.prototype.start = function (...a) {
+      if (this.type === 'triangle') window.__ticks.push({ t: performance.now(), label: document.querySelector('#playAllBtn').textContent });
+      return start.apply(this, a);
+    };
+  });
+  if (await page.isVisible('#playLoopBtn')) problems.push('Play continuous should only be on Scales and Arpeggios');
+  await page.click('#playAllBtn');
+  await page.waitForTimeout(2200);
+  const ticks = await page.evaluate(() => window.__ticks);
+  if (ticks.map(t => t.label).join() !== '4,3,2,1') problems.push(`the Play all count-in should tick on 4, 3, 2, 1, found "${ticks.map(t => t.label).join()}"`);
+  ticks.forEach((t, i) => { if (i && Math.abs(t.t - ticks[i - 1].t - 500) > 200) problems.push(`the Play all ticks are not at the chosen speed (${Math.round(t.t - ticks[i - 1].t)}ms)`); });
+  if (!/Stop/.test(await page.textContent('#playAllBtn'))) problems.push('Play all did not turn into Stop after the count-in');
   await page.click('#playAllBtn');
   if (!/Play all/.test(await page.textContent('#playAllBtn'))) problems.push('pressing Stop did not stop Play all');
+  await page.click('#newBtn'); await page.click('#playAllBtn');
+  await page.waitForTimeout(2000 + (notes + 2) * 500);
+  const end = await page.textContent('#score');
+  if (!end.startsWith(`Note ${notes} of ${notes} `) || !/Play all/.test(await page.textContent('#playAllBtn'))) problems.push(`Play all should finish and stay on the last note, found "${end}"`);
 
   const shot = path.join(outDir, `check-${name}.png`);
   await page.screenshot({ path: shot, fullPage: true });
@@ -308,6 +379,7 @@ async function runScales(name, contextOptions) {
   await page.reload();
   if (!(await page.isVisible('#khName'))) problems.push('the Scales page did not survive a reload');
   problems.push(...await checkStaffScroll(page));
+  problems.push(...await checkPlayButtons(page));
   await page.click('#toStar');
   await page.waitForTimeout(200);
   if (!(await page.isVisible('#home .key'))) problems.push('"Back to the Circle of Fifths" did not show the star');
