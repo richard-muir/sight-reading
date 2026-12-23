@@ -700,10 +700,10 @@ function midiName(m) {
 function midiToFreq(m) { return settings.a4 * Math.pow(2, (m - 69) / 12); }
 
 // ---------- Fingering ----------
-const POS_NAMES = { 1:'Half', 2:'1st', 3:'2nd', 4:'2½', 5:'3rd', 6:'3½', 7:'4th', 8:'Upper 4th', 9:'5th', 10:'6th', 11:'6th', 12:'7th' };
+const POS_NAMES = { 1:'Half', 2:'1st', 3:'Lower 2nd', 4:'Upper 2nd', 5:'3rd', 6:'Upper 3rd', 7:'4th', 8:'Upper 4th', 9:'5th', 10:'6th', 11:'6th', 12:'7th' };
 // Thumb position: the thumb sits on the string at `base`. (A checked fingering can instead have the 1st finger there: 7th position.)
 const inThumb = f => f.base >= 12 && !f.checked;
-function posName(f) { return inThumb(f) ? 'Thumb position' : POS_NAMES[f.base] + ' position'; }
+function posName(f) { return inThumb(f) ? 'Thumb position' : (f.pos || POS_NAMES[f.base]) + ' position'; }
 // base = semitones above the open string where the 1st finger (or thumb, base >= 12) sits.
 function fingerIn(n, base) {
   if (n === 0) return { finger:'0', ext:'' };
@@ -749,6 +749,8 @@ function computeFingerings(notes) {
 // Two octaves going up; coming down is the same in reverse, and one octave is the first half (if that stays in 1st position).
 // Written string by string: the finger for each note, 0 = open string, x = the hand is stretched for that finger,
 // @n = the hand moves so that its 1st finger sits n semitones above the open string (it starts in 1st position, @2).
+// @3^ = the same, but called by the next position's name (a stretched hand can be named either way).
+// A name ending in 1 (harmonic1) is a separate one-octave fingering.
 const CHECKED_FINGERINGS = {
   Eb: {
     scale:    'C: 2 4 | G: 0 x1 2 4 | D: 0 x1 2 1@5 2 4 | A: 1@3 3 4',
@@ -782,27 +784,37 @@ const CHECKED_FINGERINGS = {
     harmonic: 'G: 1 3 4 | D: 0 1 2 x4 | A: 0 1 2 1@5 3 1@8 3@9 4',
     arpeggio: 'G: 1 4 | D: 1 | A: 0 x1@4 4 4@9',
   },
+  G: {
+    scale:    'G: 0 1 3 4 | D: 0 1 3 4 | A: 0 1 2 4 1@7 3 4',
+    arpeggio: 'G: 0 3 | D: 0 1@5 x4 | A: 1 4@7',
+  },
+  em: {
+    harmonic: 'C: 1@4 4@3 | G: 0 1@2 x2 x3 | D: 1@1 2 4 1@5 x2 x4 | A: 1@3^ x3 x4',
+    harmonic1: 'C: x2 x4 | G: 0 1 3 4 | D: x1 1',   // one octave, staying in 1st position (not checked by Emily yet)
+    arpeggio: 'C: 3 | G: 0 3 | D: 1 1@5 x4 | A: x2',
+  },
 };
 // One written-out fingering as a list of placements: string, hand position, finger, note.
 function readChecked(text) {
   const out = [];
-  let base = 2;
+  let base = 2, pos;
   text.split('|').forEach(part => {
     const [name, fingers] = part.trim().split(': ');
     const si = STRINGS.findIndex(s => s.name === name);
     fingers.split(' ').forEach(t => {
-      const [, x, finger, , move] = t.match(/^(x?)([0-4])(@(\d+))?$/);
-      if (move) base = +move;
+      const [, x, finger, , move, up] = t.match(/^(x?)([0-4])(@(\d+)(\^?))?$/);
+      if (move) { base = +move; pos = up ? POS_NAMES[base + 1] : undefined; }
       const ext = !x ? '' : finger === '1' ? 'backward extension' : 'forward extension';
       const n = finger === '0' ? 0 : base + +finger - 1 + (!x ? 0 : finger === '1' ? -1 : 1);
-      out.push({ si, base, finger, ext, n, checked: true, midi: STRINGS[si].midi + n });
+      out.push({ si, base, finger, ext, n, pos, checked: true, midi: STRINGS[si].midi + n });
     });
   });
   return out;
 }
 // The checked fingering for a whole scale or arpeggio, or null if there isn't one for it.
 function checkedFingerings(key, what, octs, notes) {
-  const text = octs <= 2 && CHECKED_FINGERINGS[key.id] && CHECKED_FINGERINGS[key.id][what];
+  const own = CHECKED_FINGERINGS[key.id] || {};
+  const text = (octs === 1 && own[what + '1']) || (octs <= 2 && own[what]);
   if (!text) return null;
   const top = (notes.length - 1) / 2;   // the line goes up to its middle note and back down
   const up = readChecked(text).slice(0, top + 1);
@@ -1218,10 +1230,10 @@ function renderBoard() {
     const bx1 = xForString(3, y2) - 30, bx2 = xForString(0, y2) + 30;
     el('rect', { x:bx1, y:y1, width:bx2 - bx1, height:y2 - y1, fill:'#b4452f', opacity:0.14, rx:6 }, svg);
     const t = el('text', { x:290, y:(y1 + y2) / 2 + 4, 'text-anchor':'end', 'font-size':11, fill:'#b4452f', 'font-weight':700 }, svg);
-    const label = inThumb(f) ? 'thumb' : POS_NAMES[f.base] + ' pos.';
-    t.textContent = label.replace('Upper ', '');
-    // "Upper" goes on a line of its own, so the label stays clear of the strings
-    if (label.startsWith('Upper ')) el('text', { x:290, y:(y1 + y2) / 2 - 8, 'text-anchor':'end', 'font-size':11, fill:'#b4452f', 'font-weight':700 }, svg).textContent = 'Upper';
+    const label = inThumb(f) ? 'thumb' : (f.pos || POS_NAMES[f.base]) + ' pos.', height = (label.match(/^(Upper|Lower) /) || [])[1];
+    t.textContent = height ? label.slice(6) : label;
+    // "Upper" or "Lower" goes on a line of its own, so the label stays clear of the strings
+    if (height) el('text', { x:290, y:(y1 + y2) / 2 - 8, 'text-anchor':'end', 'font-size':11, fill:'#b4452f', 'font-weight':700 }, svg).textContent = height;
   }
 
   // semitone guide lines
