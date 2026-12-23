@@ -793,6 +793,10 @@ const CHECKED_FINGERINGS = {
     harmonic1: 'C: x2 x4 | G: 0 1 3 4 | D: 1@1 2',   // one octave (not on the ABRSM syllabus: agreed with Emily)
     arpeggio: 'C: 3 | G: 0 3 | D: 1 1@5 x4 | A: x2',
   },
+  D: {
+    scale:    'C: 1 x2 x4 | G: 0 1 x2 x4 | D: 0 1 3 4 | A: 0 1 3 4',
+    arpeggio: 'C: 1 x4 | G: 1 | D: 0 3 | A: 0 4',
+  },
 };
 // One written-out fingering as a list of placements: string, hand position, finger, note.
 function readChecked(text) {
@@ -818,7 +822,7 @@ function checkedFingerings(key, what, octs, notes) {
   if (!text) return null;
   const top = (notes.length - 1) / 2;   // the line goes up to its middle note and back down
   const up = readChecked(text).slice(0, top + 1);
-  if (octs === 1 && up.some(p => p.base !== 2)) return null;
+  if (octs === 1 && !own[what + '1'] && up.some(p => p.base !== 2)) return null;
   return notes.map((note, i) => up[i <= top ? i : 2 * top - i]);
 }
 

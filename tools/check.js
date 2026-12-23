@@ -222,12 +222,19 @@ async function runScales(name, contextOptions) {
     ['am', 'scale', '1 3 4 0 1 2 4 0 1 2 1 3 1 3 4'], ['am', 'arpeggio', '1 4 1 0 1 4 4'],
     ['G', 'scale', '0 1 3 4 0 1 3 4 0 1 2 4 1 3 4'], ['G', 'arpeggio', '0 3 0 1 4 1 4'],
     ['em', 'scale', '1 3 0 1 2 3 1 2 4 1 2 4 1 3 4'], ['em', 'arpeggio', '3 0 3 1 1 4 2'],
+    ['D', 'scale', '1 2 4 0 1 2 4 0 1 3 4 0 1 3 4'], ['D', 'arpeggio', '1 4 1 0 3 0 4'],
   ];
   for (const [k, t, up] of checked) {
     await setKey(k); await setType(t);
     const want = up.split(' '), got = await page.locator('#staff .note-g text.fg').allTextContents();
     if (got.join(' ') !== want.concat(want.slice(0, -1).reverse()).join(' ')) problems.push(`${k} ${t}: expected fingers ${up} and back, found ${got.join(' ')}`);
   }
+  // one octave of E minor has a fingering of its own
+  const setOct = async o => { await page.click('#settingsBtn'); await page.selectOption('#scOct', o); await page.click('#settingsClose'); };
+  await setKey('em'); await setType('scale'); await setOct('1');
+  const oneOct = (await page.locator('#staff .note-g text.fg').allTextContents()).join(' ');
+  if (oneOct !== '2 4 0 1 3 4 1 2 1 4 3 1 0 4 2') problems.push(`one octave of E minor: found fingers ${oneOct}`);
+  await setOct('2');
   await setKey('am'); await setType('scale');
   await page.click('#settingsBtn');
   const minorShown = await page.isVisible('#scMinor');
