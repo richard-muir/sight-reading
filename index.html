@@ -309,7 +309,7 @@
   /* ---------- A phone on its side: the staff panel is flattened so that all of it fits on the screen at once ----------
      (the same test is in the script, SIDEWAYS, which draws the staff itself flatter) */
   @media (orientation: landscape) and (min-width: 560px) and (max-height: 480px) {
-    #app .staff-card { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:6px 14px; padding:12px 20px; }
+    #app .staff-card { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:8px 14px; padding:14px 20px; }
     #app .staff-card > * { grid-column:1 / -1; min-width:0; margin:0; }
     #app .staff-card .staff-scroll { order:1; padding:2px 6px; }
     /* Sight Reading: this exercise's key shares a line with the pitch meter */
@@ -320,12 +320,12 @@
     #app .staff-card .pitch-row { order:3; gap:10px; }
     body:not(.mode-scales) #app .staff-card .pitch-row { grid-column:2; }
     #app .staff-card .pitch-row h3 { font-size:12px; letter-spacing:.08em; padding:2px 8px 1px; }
-    #app .staff-card .pitch-row .meter { height:22px; }
+    #app .staff-card .pitch-row .meter { height:25px; }
     #app .staff-card .transport { order:4; display:flex; flex-wrap:nowrap; gap:8px; }
-    #app .staff-card .transport button { padding:4px 11px; white-space:nowrap; }
+    #app .staff-card .transport button { padding:6px 12px; white-space:nowrap; }
     #app .staff-card .transport .spacer { display:block; }
     #app .staff-card .banner { order:5; padding:5px 12px; }
-    #app .hintbtn { height:20px; }
+    #app .hintbtn { height:22px; }
   }
 </style>
 <style>
@@ -1095,6 +1095,7 @@ function drawAccidental(svg, acc, x, y) {
 
 // A phone turned on its side: wide but not tall. The same test is in the style sheet ("a phone on its side").
 const SIDEWAYS = matchMedia('(orientation: landscape) and (min-width: 560px) and (max-height: 480px)');
+const SIDEWAYS_STAFF = 156;   // the staff's height there, in screen pixels: makes the whole panel about 270px tall
 function renderStaff() {
   const svg = $('staff');
   svg.innerHTML = '';
@@ -1129,11 +1130,16 @@ function renderStaff() {
   const width = n ? xs[n - 1] + spacing + 6 : firstX + 40;
   const highest = Math.max(8, ...state.notes.map((nt, i) => nt.dia - CLEFS[clefs[i]].bottom));
   const lowest = Math.min(0, ...state.notes.map((nt, i) => nt.dia - CLEFS[clefs[i]].bottom));
-  TOP = tight ? Math.max(22, highest * GAP / 2 - 28) : Math.max(50, highest * GAP / 2 - 28); BOTTOM = TOP + 4 * GAP;
+  TOP = Math.max(tight ? 22 : 50, highest * GAP / 2 - 28);
   const sc = scaleFor(width);
-  // the names and fingers rows, at least 30px apart on screen (24px on a sideways phone, where the buttons are smaller too)
-  const ROW = tight ? 24 / sc : Math.max(20, 30 / sc), PAD = tight ? 13 / sc : Math.max(12, 18 / sc);
-  const belowStaff = tight ? Math.max(16, 6 - lowest * GAP / 2) + 16 / sc : 73;   // from the bottom line to the names, clear of the lowest note
+  // the names and fingers rows, at least 30px apart on screen (26px on a sideways phone, where the buttons are smaller too)
+  const ROW = tight ? 26 / sc : Math.max(20, 30 / sc), PAD = tight ? 14 / sc : Math.max(12, 18 / sc);
+  let belowStaff = tight ? Math.max(16, 6 - lowest * GAP / 2) + 16 / sc : 73;   // from the bottom line to the names, clear of the lowest note
+  if (tight) {   // share any height left over between the space above the staff and the space below it
+    const spare = Math.max(0, SIDEWAYS_STAFF / sc - (TOP + 4 * GAP + belowStaff + ROW + PAD));
+    TOP += spare * .45; belowStaff += spare * .55;
+  }
+  BOTTOM = TOP + 4 * GAP;
   const height = BOTTOM + belowStaff + ROW + PAD, nameY = height - PAD - ROW, fingY = height - PAD;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   // long scale lines keep their notes a readable size and scroll sideways instead
