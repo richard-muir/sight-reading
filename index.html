@@ -1218,7 +1218,10 @@ function renderBoard() {
     const bx1 = xForString(3, y2) - 30, bx2 = xForString(0, y2) + 30;
     el('rect', { x:bx1, y:y1, width:bx2 - bx1, height:y2 - y1, fill:'#b4452f', opacity:0.14, rx:6 }, svg);
     const t = el('text', { x:290, y:(y1 + y2) / 2 + 4, 'text-anchor':'end', 'font-size':11, fill:'#b4452f', 'font-weight':700 }, svg);
-    t.textContent = inThumb(f) ? 'thumb' : POS_NAMES[f.base] + ' pos.';
+    const label = inThumb(f) ? 'thumb' : POS_NAMES[f.base] + ' pos.';
+    t.textContent = label.replace('Upper ', '');
+    // "Upper" goes on a line of its own, so the label stays clear of the strings
+    if (label.startsWith('Upper ')) el('text', { x:290, y:(y1 + y2) / 2 - 8, 'text-anchor':'end', 'font-size':11, fill:'#b4452f', 'font-weight':700 }, svg).textContent = 'Upper';
   }
 
   // semitone guide lines
