@@ -255,8 +255,6 @@
   #app .pitch-row h3 { flex:none; margin:0; }
   #app .pitch-row .meter { flex:1; margin:0; height:28px; }
   /* the STATS panel: a title, three numbers, the tricky notes and a progress graph in an ivory window */
-  #app .st-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
-  #app .st-mock { font-family:"Fell",Georgia,serif; font-style:italic; font-size:15px; color:#0b2c33; background:#e2c98a; border-radius:10px; padding:1px 11px; }
   #app .st-title { margin:4px 0 0; font-family:"Fell",Georgia,serif; font-weight:400; font-size:34px; line-height:1.1; color:#e6cf92; text-shadow:0 2px 0 #000; }
   #app .st-sub { margin:4px 0 0; font-family:"Fell",Georgia,serif; font-size:19px; color:#cfc4a0; }
   #app .st-none { margin:22px 0 8px; font-family:"Fell",Georgia,serif; font-size:19px; color:#f0e4c4; }
@@ -266,6 +264,8 @@
   #app .st-tiles dd { margin:2px 0 0; font:700 36px/1.1 Georgia,"Times New Roman",serif; color:#f5ead0; }
   #app .info-card h4 span { letter-spacing:0; text-transform:none; font-style:italic; color:#b5ac8b; margin-left:6px; }
   #app .st-tricky { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin:18px 0; }
+  #app .st-tricky [hidden], #app .st-tricky ul:empty { display:none !important; }
+  #app #stEasy { font-family:"Fell",Georgia,serif; font-style:italic; font-size:16px; color:#b5ac8b; }
   #app .st-tricky ul { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
   #app .st-tricky li { display:flex; align-items:baseline; gap:8px; padding:4px 12px; border-radius:6px; color:#2a1c0c; background:linear-gradient(#f7efda,#efe4c8); box-shadow:inset 0 0 0 1px #8f7646; font-size:13px; }
   #app .st-tricky li b { font:700 21px/1.2 Georgia,"Times New Roman",serif; }
@@ -604,9 +604,9 @@
       <h3>Fingerboard</h3>
       <svg id="board" viewBox="0 0 300 710" preserveAspectRatio="xMidYMin meet" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>
-    <!-- STATS: how you have done on exactly this scale, arpeggio or choice of keys, at these settings -->
+    <!-- STATS: how you have done on exactly this scale, arpeggio or sight-reading key, at these settings -->
     <div class="card info-card" id="stats">
-      <div class="st-top"><h3>Stats</h3><span class="st-mock">Example numbers</span></div>
+      <h3>Stats</h3>
       <h2 class="st-title" id="stTitle"></h2>
       <p class="st-sub" id="stSub"></p>
       <p class="st-none" id="stNone">No plays yet. Play it all the way to the end to get your first score.</p>
@@ -616,7 +616,7 @@
           <div><dt>Last score</dt><dd id="stLast"></dd></div>
           <div><dt>Average score</dt><dd id="stAvg"></dd></div>
         </dl>
-        <div class="st-tricky"><h4>Tricky notes</h4><ul id="stTricky"></ul></div>
+        <div class="st-tricky"><h4>Tricky notes</h4><ul id="stTricky"></ul><span id="stEasy">None yet. A note shows here once you've missed it twice.</span></div>
         <h4>Progress <span>notes hit first time, play by play</span></h4>
         <div class="st-graph"><svg id="stGraph" role="img" xmlns="http://www.w3.org/2000/svg"></svg><div class="st-tip" id="stTip" hidden></div></div>
       </div>
@@ -1074,6 +1074,7 @@ function startLine(key, notes, clefs, fings) {
   state.idx = 0;
   state.startTime = null;
   state.finished = false;
+  state.tolUsed = 0;
   hideBanner();
   render();
 }
@@ -1465,45 +1466,62 @@ function renderScore() {
 
 // ---------- Stats ----------
 const TOL_WORDS = { 40:'EASY', 25:'MEDIUM', 15:'HARD' };
-// What the numbers belong to: this scale or arpeggio, octaves and tolerance;
-// on Sight Reading, the keys picked on the star, the level and the tolerance.
-function statsFor() {
-  const tol = TOL_WORDS[settings.tol] || `±${settings.tol} cents`;
+// What the numbers belong to. Scales: the key, scale (and minor form) or arpeggio, octaves and tolerance.
+// Sight Reading: the key on the stave (whichever other keys were picked on the star), level and tolerance.
+function statsFor(tolerance = settings.tol) {
+  const tol = TOL_WORDS[tolerance] || `±${tolerance} cents`, k = state.key;
   if (settings.tab === 'scales') {
-    const k = SCALE_KEYS.find(x => x.id === settings.scKey) || SCALE_KEYS[0];
-    const arp = settings.scType === 'arpeggio', octs = octavesFit(k, settings.scOct);
-    const title = arp ? `${k.name} arpeggio` : k.minor ? `${k.name.replace(' minor', '')} ${settings.scMinor} minor scale` : `${k.name} scale`;
-    return { title, sub: `${octs} octave${octs > 1 ? 's' : ''} · ${tol}`, octs };
+    const arp = settings.scType === 'arpeggio', octs = octavesFit(k, settings.scOct), form = !arp && k.minor ? settings.scMinor : '';
+    return { id: ['scales', k.id, settings.scType, form, octs, tolerance].join('|'),
+      title: arp ? `${k.name} arpeggio` : form ? `${k.name.replace(' minor', '')} ${form} minor scale` : `${k.name} scale`,
+      sub: `${octs} octave${octs > 1 ? 's' : ''} · ${tol}` };
   }
   const level = LEVELS.find(l => l.id === settings.level) || LEVELS[0];
-  const names = STAR_KEYS.map(id => KEYS.find(k => k.id === id).label);
-  const title = names.length === KEYS.length ? 'All 12 keys' : names.length > 2 ? `${names.length} pairs of keys` : names.join(' · ');
-  return { title, sub: `${level.name} · ${tol}`, octs: 0 };
+  return { id: ['sight', k.id, level.id, tolerance].join('|'), title: k.label, sub: `${level.name} · ${tol}` };
 }
-// MOCK-UP ONLY: made-up results, the same each time for the same exercise. Nothing is saved yet.
-// To be replaced by the real saved scores: { scores: [percent for each finished play], tricky: [{ name, missed: percent }] }
-function exampleStats(what) {
-  if (what.octs === 3) return { scores: [], tricky: [] };      // shows how the box looks before the first play
-  let h = 2166136261;
-  for (const c of what.title + what.sub) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x6D2B79F5 | 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
-  const plays = 6 + Math.floor(rnd() * 25), from = 38 + rnd() * 22, gain = 18 + rnd() * 22, total = state.notes.length || 12;
-  const scores = Array.from({ length: plays }, (_, i) => {
-    const pc = Math.min(100, from + gain * i / plays + (rnd() - .5) * 24);
-    return Math.round(Math.round(pc / 100 * total) / total * 100);
+// The scores live in this browser only, under celloSRstats:
+// { "scales|C|scale||2|25": { s: [83, 90], n: { "C3": [times played, times missed] } } }
+// s = the percentage of notes hit first time, one for each play, oldest first.
+let statsStore = {};
+function loadStats() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('celloSRstats'));
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) statsStore = saved;
+  } catch (e) {}                                // no storage here: keep the scores until the page is closed
+  return statsStore;
+}
+function statsAt(id) {
+  const e = loadStats()[id];
+  return e && Array.isArray(e.s) && e.n ? e : { s: [], n: {} };
+}
+// A play counts only when every note was played, listened to by the microphone. If the tolerance
+// was changed part way through, it counts under the easiest one used.
+function recordPlay() {
+  if (!state.notes.length || state.status.some(s => s === 'pending')) return;
+  const { id } = statsFor(state.tolUsed), e = statsAt(id);
+  e.s.push(Math.round(state.status.filter(s => s === 'correct').length / state.notes.length * 100));
+  state.notes.forEach((note, i) => {
+    const c = e.n[noteName(note)] || (e.n[noteName(note)] = [0, 0]);
+    c[0]++;
+    if (state.status[i] !== 'correct') c[1]++;
   });
-  const pool = [...new Set(state.notes.map(n => noteName(n)))], tricky = [];
-  for (let missed = 62; tricky.length < 3 && pool.length; missed -= 8 + Math.floor(rnd() * 9))
-    tricky.push({ name: pool.splice(Math.floor(rnd() * pool.length), 1)[0], missed });
-  return { scores, tricky };
+  statsStore[id] = e;
+  try { localStorage.setItem('celloSRstats', JSON.stringify(statsStore)); } catch (err) {}
+  statsShown = '';                              // draw the box again with the new play
+}
+// Up to three notes missed more often than the others, once they have been missed at least twice
+function trickyNotes(counts) {
+  return Object.entries(counts).filter(([, [, missed]]) => missed > 1)
+    .map(([name, [played, missed]]) => ({ name, played, missed: Math.round(missed / played * 100) }))
+    .sort((a, b) => b.missed - a.missed || b.played - a.played).slice(0, 3);
 }
 let statsShown = '', statsNow = null;
 function renderStats() {
-  const what = statsFor(), id = what.title + '|' + what.sub;
-  if (id === statsShown) return;                // the same exercise: nothing to redraw
-  statsShown = id;
-  statsNow = exampleStats(what);
-  const { scores, tricky } = statsNow;
+  const what = statsFor();
+  if (what.id === statsShown) return;           // the same exercise: nothing to redraw
+  statsShown = what.id;
+  const saved = statsAt(what.id), scores = saved.s, tricky = trickyNotes(saved.n);
+  statsNow = { scores };
   $('stTitle').textContent = what.title;
   $('stSub').textContent = what.sub;
   $('stNone').hidden = scores.length > 0;
@@ -1519,6 +1537,7 @@ function renderStats() {
     li.append(b, `missed ${t.missed}%`);
     return li;
   }));
+  $('stEasy').hidden = tricky.length > 0;
   drawStatsGraph();
 }
 // One dot for each play, evenly spaced whatever the dates, with a dashed line at the average
@@ -1882,6 +1901,7 @@ function success() {
   if (state.startTime == null) state.startTime = performance.now();
   const i = state.idx;
   state.status[i] = state.missed[i] ? 'retry' : 'correct';
+  state.tolUsed = Math.max(state.tolUsed, settings.tol);
   setVerdict(`Correct: ${noteName(state.notes[i])} ✓`, 'ok');
   render();
   setTimeout(() => {
@@ -1900,12 +1920,13 @@ function success() {
 
 function finish() {
   state.finished = true;
+  recordPlay();
   const total = state.notes.length;
   const first = state.status.filter(s => s === 'correct').length;
   const played = state.status.filter(s => s !== 'pending').length;
   const secs = state.startTime ? Math.round((performance.now() - state.startTime) / 1000) : 0;
   const b = $('banner');
-  b.textContent = `Finished! ${first} of ${total} first try` + (played < total ? ` (${total - played} skipped)` : '') + (secs ? ` · ${secs}s` : '') + (settings.tab === 'scales' ? '. Press Enter or “Start again” to play it again, or pick another key.' : '. Press Enter or “New exercise” for another line.');
+  b.textContent = `Finished! ${first} of ${total} first try` + (played < total ? ` (${total - played} skipped, so not counted in Stats)` : '') + (secs ? ` · ${secs}s` : '') + (settings.tab === 'scales' ? '. Press Enter or “Start again” to play it again, or pick another key.' : '. Press Enter or “New exercise” for another line.');
   b.classList.add('show');
   setVerdict('Line complete.', 'ok');
   render();

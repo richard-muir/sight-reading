@@ -1,7 +1,7 @@
 // Quick local check of index.html in headless Chromium, with a fake microphone.
 // Pages: the Circle of Fifths home page, #sight-reading?keys=... and #scales?key=...
-// Usage: node tools/check.js [output-folder-for-screenshots] [star|sight|scales|sideways]
-// Naming a part runs only that part, so the four can run side by side.
+// Usage: node tools/check.js [output-folder-for-screenshots] [star|sight|scales|stats|sideways]
+// Naming a part runs only that part, so the five can run side by side.
 // Needs Playwright (pre-installed in Claude Code cloud sessions).
 const path = require('path');
 const { chromium, devices } = require('playwright');
@@ -561,12 +561,77 @@ async function runSideways() {
   return { name: `sideways phone (tallest ${Math.round(tallest)}px)`, errors, problems: [...new Set(problems)], shot };
 }
 
+// The STATS box: only plays finished with the microphone count, each kind of exercise keeps its own, and they survive a reload.
+async function runStats(name, contextOptions) {
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const page = await (await browser.newContext(contextOptions)).newPage();
+  const errors = [], problems = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(fakeMic);
+  await page.goto(page_url + '#scales?key=C');
+  const setPitch = hz => page.evaluate(f => { window.__osc.frequency.value = f; }, hz);
+  const at = async () => parseInt((await page.textContent('#score')).slice(5));
+  const done = () => page.evaluate(() => document.getElementById('banner').classList.contains('show'));
+  // plays to the end, first holding a wrong note on the notes listed in `wrong` (counted from 1)
+  const play = async (wrong = []) => {
+    for (let i = await at(); !(await done()); i++) {
+      const hz = parseFloat(await page.textContent('#fFreq'));
+      if (wrong.includes(i)) { await setPitch(hz * Math.pow(2, 3 / 12)); await page.waitForFunction(() => /too (high|low)/.test(document.getElementById('verdict').textContent), null, { timeout: 8000 }); }
+      await setPitch(hz);
+      await page.waitForFunction(i => document.getElementById('banner').classList.contains('show') || parseInt(document.getElementById('score').textContent.slice(5)) > i, i, { timeout: 8000 });
+    }
+    await setPitch(0.0001);
+  };
+  const box = () => page.evaluate(() => {
+    const t = id => document.getElementById(id).textContent, none = !document.getElementById('stNone').hidden;
+    return [t('stTitle'), t('stSub'), none ? 'none' : [t('stPlays'), t('stLast'), t('stAvg'), document.querySelectorAll('#stGraph .play').length].join(' '),
+      none ? '' : [...document.querySelectorAll('#stTricky li')].map(l => l.textContent).join()].join(' / ');
+  });
+  const expect = async (want, when) => { const got = await box(); if (got !== want) problems.push(`${when}: STATS should show "${want}", found "${got}"`); };
+  const choose = (id, v) => page.selectOption(id, v, { force: true });
+  await choose('#scOct', '1'); await page.click('#btnArp');
+  await expect('C major arpeggio / 1 octave · MEDIUM / none / ', 'before the first play');
+  await page.click('#micBtn'); await page.waitForTimeout(300);
+  await play([2]);                              // C E G C G E C: 6 of 7 first time
+  await expect('C major arpeggio / 1 octave · MEDIUM / 1 86% 86% 1 / ', 'after one play');
+  await page.click('#newBtn'); await play([2, 6]);
+  await expect('C major arpeggio / 1 octave · MEDIUM / 2 71% 79% 2 / E2missed 75%', 'after two plays');
+  // stopping part way, or skipping to the end, does not count
+  await page.click('#newBtn'); for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+  await play(); await page.click('#newBtn');
+  await expect('C major arpeggio / 1 octave · MEDIUM / 2 71% 79% 2 / E2missed 75%', 'after skipping to the last note');
+  for (const [id, v, what] of [['#tol', '15', '1 octave · HARD'], ['#tol', '40', '1 octave · EASY'], ['#scOct', '2', '2 octaves · EASY']]) {
+    await choose(id, v); await expect(`C major arpeggio / ${what} / none / `, `after changing ${id}`);
+  }
+  await choose('#tol', '25'); await choose('#scOct', '1'); await page.click('#btnScale');
+  await expect('C major scale / 1 octave · MEDIUM / none / ', 'on the scale');
+  await page.reload(); await page.click('#btnArp');
+  await expect('C major arpeggio / 1 octave · MEDIUM / 2 71% 79% 2 / E2missed 75%', 'after a reload');
+  const shot = path.join(outDir, `check-stats-${name}.png`);
+  await page.locator('#stats').screenshot({ path: shot });
+  // Sight Reading: the box follows the key on the stave, whichever keys were picked together
+  await page.goto(page_url + '#sight-reading?keys=C,F'); await choose('#length', '8');
+  const key = async () => (await page.textContent('#thisKey')).trim(), sub = '1st position — all strings · MEDIUM';
+  const until = async k => { for (let i = 0; i < 60 && await key() !== k; i++) await page.click('#newBtn'); };
+  await until('F major / D minor');
+  await page.click('#micBtn'); await page.waitForTimeout(300); await play();
+  await expect(`F major / D minor / ${sub} / 1 100% 100% 1 / `, 'after sight-reading in F');
+  await until('C major / A minor');
+  await expect(`C major / A minor / ${sub} / none / `, 'with C major on the stave');
+  await page.goto(page_url + '#sight-reading?keys=F,Bb'); await until('F major / D minor');
+  await expect(`F major / D minor / ${sub} / 1 100% 100% 1 / `, 'back in F with other keys picked');
+  await browser.close();
+  return { name: 'stats ' + name, errors, problems, shot };
+}
+
 (async () => {
   const desk = { viewport: { width: 1280, height: 900 } }, phone = { ...devices['iPhone 13'] };
   const parts = {
     star: [() => runStar('desktop', desk), () => runStar('phone', phone)],
     sight: [() => run('desktop', desk), () => run('phone', phone)],
     scales: [() => runScales('desktop', desk), () => runScales('phone', phone)],
+    stats: [() => runStats('desktop', desk), () => runStats('phone', phone)],
     sideways: [() => runSideways()],
   };
   const only = process.argv[3];
