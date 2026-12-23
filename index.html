@@ -700,7 +700,7 @@ function midiName(m) {
 function midiToFreq(m) { return settings.a4 * Math.pow(2, (m - 69) / 12); }
 
 // ---------- Fingering ----------
-const POS_NAMES = { 1:'Half', 2:'1st', 3:'2nd', 4:'2½', 5:'3rd', 6:'3½', 7:'4th', 8:'5th', 9:'5th', 10:'6th', 11:'6th', 12:'7th' };
+const POS_NAMES = { 1:'Half', 2:'1st', 3:'2nd', 4:'2½', 5:'3rd', 6:'3½', 7:'4th', 8:'Upper 4th', 9:'5th', 10:'6th', 11:'6th', 12:'7th' };
 // Thumb position: the thumb sits on the string at `base`. (A checked fingering can instead have the 1st finger there: 7th position.)
 const inThumb = f => f.base >= 12 && !f.checked;
 function posName(f) { return inThumb(f) ? 'Thumb position' : POS_NAMES[f.base] + ' position'; }
@@ -773,6 +773,14 @@ const CHECKED_FINGERINGS = {
   dm: {
     harmonic: 'C: 1 3 4 | G: 0 1 2 x4 | D: 0 1 2 4 | A: 0 x1 3 4',
     arpeggio: 'C: 1 4 | G: 1 | D: 0 2 | A: 0 4',
+  },
+  C: {
+    scale:    'C: 0 1 3 4 | G: 0 1 3 4 | D: 0 1 2 4 | A: 0 1 2',
+    arpeggio: 'C: 0 3 | G: 0 4 | D: 1 4 | A: 2',
+  },
+  am: {
+    harmonic: 'G: 1 3 4 | D: 0 1 2 x4 | A: 0 1 2 1@5 3 1@8 3@9 4',
+    arpeggio: 'G: 1 4 | D: 1 | A: 0 x1@4 4 4@9',
   },
 };
 // One written-out fingering as a list of placements: string, hand position, finger, note.
