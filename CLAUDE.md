@@ -60,5 +60,6 @@ Things to keep working:
 - The microphone uses `getUserMedia` with echo cancellation, noise suppression and auto gain turned off. It only works when the page is opened directly (from disk or over https), not inside another site's frame.
 - The app ignores the microphone while its own reference tone plays (`suppressUntil`).
 - Under 760px wide, a compact tuner sits under the staff and the big tuner panel is hidden. Check phone screenshots after any layout change.
+- On a phone turned on its side, the whole staff panel (`.staff-card`) must fit on one screen (under 280px tall). The same media test is in the CSS and in the script (`SIDEWAYS`); `node tools/check.js <folder> sideways` checks it.
 - Settings are saved in `localStorage` under `celloSR` (the sight-reading key now comes from the star, not from settings).
 - `tools/check.js` also tests the star: picking, the centre button and the halves of a zoomed diamond. Its held-note-with-blips test sometimes fails on a busy machine (it did on the old app too); run it again before assuming a bug.

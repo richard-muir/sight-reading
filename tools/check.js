@@ -1,7 +1,7 @@
 // Quick local check of index.html in headless Chromium, with a fake microphone.
 // Pages: the Circle of Fifths home page, #sight-reading?keys=... and #scales?key=...
-// Usage: node tools/check.js [output-folder-for-screenshots] [star|sight|scales]
-// Naming a part runs only that part, so the three can run side by side.
+// Usage: node tools/check.js [output-folder-for-screenshots] [star|sight|scales|sideways]
+// Naming a part runs only that part, so the four can run side by side.
 // Needs Playwright (pre-installed in Claude Code cloud sessions).
 const path = require('path');
 const { chromium, devices } = require('playwright');
@@ -414,12 +414,67 @@ async function runStar(name, contextOptions) {
   return { name: 'star ' + name, errors, problems, shot };
 }
 
+// A phone turned on its side: the whole staff panel (staff, pitch meter and buttons) must fit on the screen at once,
+// at every level, length, kind of scale and number of octaves. 280px is what a Galaxy S24 has left under Chrome's address bar.
+async function runSideways() {
+  const ROOM = 280;
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 360, height: 660 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  const errors = [], problems = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(page_url + '#sight-reading?keys=C');
+  await page.waitForSelector('#staff .note-g');
+  await page.setViewportSize({ width: 780, height: ROOM });   // turn the phone while the page is open
+  await page.waitForTimeout(400);
+  const look = async what => {
+    const m = await page.evaluate(() => {
+      const box = s => document.querySelector(s).getBoundingClientRect(), card = box('.staff-card'), n = box('#namesBtn'), f = box('#fingersBtn'), s = box('.staff-scroll');
+      // the lowest notes and their stems must stay clear of the names under them
+      const crowded = [...document.querySelectorAll('#staff .note-g')].some(g => {
+        const nm = g.querySelector('.nm'); if (!nm) return false;
+        return [...g.querySelectorAll('ellipse, line')].some(e => e.getBoundingClientRect().bottom > nm.getBoundingClientRect().top + 3);
+      });
+      const cut = [...document.querySelectorAll('#staff .note-g ellipse, #staff .note-g line')].some(e => e.getBoundingClientRect().top < s.top);
+      return { h: card.height, wide: document.documentElement.scrollWidth - innerWidth, buttons: f.top >= n.bottom && f.bottom <= s.bottom, crowded, cut,
+        outside: [...document.querySelectorAll('.staff-card button, .staff-card .meter')].some(b => b.getBoundingClientRect().right > card.right - 8 || b.getBoundingClientRect().bottom > card.bottom) };
+    });
+    tallest = Math.max(tallest, m.h);
+    if (m.h > ROOM) problems.push(`${what}: the staff panel is ${Math.round(m.h)}px tall, more than the ${ROOM}px there is`);
+    if (m.wide > 0) problems.push(`${what}: the page is wider than the screen`);
+    if (!m.buttons) problems.push(`${what}: the NOTE and FINGER buttons overlap or stick out`);
+    if (m.crowded) problems.push(`${what}: a low note touches its name`);
+    if (m.cut) problems.push(`${what}: a high note is cut off`);
+    if (m.outside) problems.push(`${what}: something sticks out of the staff panel`);
+  };
+  let tallest = 0;
+  const choose = (id, v) => page.evaluate(([id, v]) => { const s = document.getElementById(id); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v]);
+  const values = id => page.$$eval(`#${id} option`, os => os.filter(o => !o.disabled).map(o => o.value));
+  await look('after turning the phone');
+  const shot = path.join(outDir, 'check-sideways.png');
+  await page.evaluate(() => document.querySelector('.staff-card').scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page.screenshot({ path: shot });
+  for (const level of await values('level')) for (const length of await values('length')) {
+    await choose('level', level); await choose('length', length);
+    for (let i = 0; i < 4; i++) { await page.click('#newBtn'); await look(`sight reading, level ${level}, ${length} notes`); }
+  }
+  for (const key of ['c', 'a', 'fs', 'ebm']) {
+    await page.goto(page_url + '#scales?key=' + key); await page.waitForSelector('#khName');
+    for (const oct of await values('scOct')) for (const type of ['#btnScale', '#btnArp']) {
+      await choose('scOct', oct); await page.click(type); await look(`${key} ${type}, ${oct} octaves`);
+    }
+  }
+  await browser.close();
+  return { name: `sideways phone (tallest ${Math.round(tallest)}px)`, errors, problems: [...new Set(problems)], shot };
+}
+
 (async () => {
   const desk = { viewport: { width: 1280, height: 900 } }, phone = { ...devices['iPhone 13'] };
   const parts = {
     star: [() => runStar('desktop', desk), () => runStar('phone', phone)],
     sight: [() => run('desktop', desk), () => run('phone', phone)],
     scales: [() => runScales('desktop', desk), () => runScales('phone', phone)],
+    sideways: [() => runSideways()],
   };
   const only = process.argv[3];
   if (only && !parts[only]) { console.error(`unknown part "${only}": use ${Object.keys(parts).join(', ')}`); process.exit(2); }
