@@ -49,7 +49,7 @@ Both practice pages are styled like panels of an old petrol-blue and brass instr
 The practice app's script, in this order:
 
 - **Music theory**: letters, keys, the four strings (C2 G2 D3 A3), levels, clefs and key-signature positions.
-- **Fingering**: `computeFingerings` picks a string, finger and hand position for each note, preferring to stay in the current position.
+- **Fingering**: `computeFingerings` picks a string, finger and hand position for each note, preferring to stay in the current position. `CHECKED_FINGERINGS` holds the ones Emily has checked (ABRSM); they win on Scales and Arpeggios (one and two octaves), and `sightFingerings` reuses them on Sight Reading in the same key signature, with the fewest hand moves.
 - **Exercise generation**: `generate` builds a line of notes from the level's range and the key's scale.
 - **Staff rendering** (`renderStaff`): SVG staff, clefs drawn as paths, key and time signatures, notes, ledger lines.
 - **Fingerboard rendering** (`renderBoard`): SVG fingerboard. Note positions follow the string physics, `1 - 2^(-n/12)`. On Scales and Arpeggios, `renderScaleSpots` draws every note of the line as a named blue circle, the current one green; Sight Reading shows only the current note's finger.

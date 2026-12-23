@@ -643,10 +643,10 @@ const MAX_N = 24; // semitones above the open string we draw/allow (two octaves)
 
 const LEVELS = [
   { id:'open',   name:'Open strings',                    clef:'bass',   min:36, max:57, only:[36,43,50,57], forceKey:'C' },
-  { id:'cg1',    name:'1st position — C & G strings',     clef:'bass',   min:36, max:48 },
-  { id:'da1',    name:'1st position — D & A strings',     clef:'bass',   min:50, max:62 },
-  { id:'all1',   name:'1st position — all strings',       clef:'bass',   min:36, max:62 },
-  { id:'neck',   name:'Neck positions (up to 4th)',       clef:'bass',   min:36, max:64 },
+  { id:'cg1',    name:'1st position — C & G strings',     clef:'bass',   min:36, max:48, highest:2 },
+  { id:'da1',    name:'1st position — D & A strings',     clef:'bass',   min:50, max:62, highest:2 },
+  { id:'all1',   name:'1st position — all strings',       clef:'bass',   min:36, max:62, highest:2 },
+  { id:'neck',   name:'Neck positions (up to 4th)',       clef:'bass',   min:36, max:64, highest:7 },
   { id:'tenor',  name:'Tenor clef (D3–A4)',               clef:'tenor',  min:50, max:69 },
   { id:'treble', name:'Treble clef / thumb (E4–A5)',      clef:'treble', min:64, max:81 },
 ];
@@ -700,12 +700,10 @@ function midiName(m) {
 function midiToFreq(m) { return settings.a4 * Math.pow(2, (m - 69) / 12); }
 
 // ---------- Fingering ----------
-const POS_NAMES = { 1:'Half', 2:'1st', 3:'2nd', 4:'2½', 5:'3rd', 6:'3½', 7:'4th' };
-function posName(base) {
-  if (base >= 12) return 'Thumb position';
-  if (POS_NAMES[base]) return POS_NAMES[base] + ' position';
-  return 'Upper neck (5th–7th)';
-}
+const POS_NAMES = { 1:'Half', 2:'1st', 3:'2nd', 4:'2½', 5:'3rd', 6:'3½', 7:'4th', 8:'5th', 9:'5th', 10:'6th', 11:'6th', 12:'7th' };
+// Thumb position: the thumb sits on the string at `base`. (A checked fingering can instead have the 1st finger there: 7th position.)
+const inThumb = f => f.base >= 12 && !f.checked;
+function posName(f) { return inThumb(f) ? 'Thumb position' : POS_NAMES[f.base] + ' position'; }
 // base = semitones above the open string where the 1st finger (or thumb, base >= 12) sits.
 function fingerIn(n, base) {
   if (n === 0) return { finger:'0', ext:'' };
@@ -724,27 +722,32 @@ function newBaseFor(n) {
   if (n <= 11) return n - 2;          // land with 3rd finger
   return Math.max(12, n - 3);         // thumb position
 }
+// The easiest placement for one note when the hand is at `base`.
+function fingerNext(note, base) {
+  let best = null;
+  STRINGS.forEach((s, si) => {
+    const n = note.midi - s.midi;
+    if (n < 0 || n > MAX_N) return;
+    let cost, b = base, f;
+    if (n === 0) { cost = 0.3; f = { finger:'0', ext:'' }; }
+    else if ((f = fingerIn(n, base))) { cost = 1 + 0.08 * n + (f.ext ? 0.8 : 0); }
+    else { b = newBaseFor(n); f = fingerIn(n, b); cost = 2.2 + 0.08 * n; }
+    if (!best || cost < best.cost) best = { cost, si, n, base: b, ...f };
+  });
+  return best;
+}
 function computeFingerings(notes) {
   let base = 2;
   return notes.map(note => {
-    let best = null;
-    STRINGS.forEach((s, si) => {
-      const n = note.midi - s.midi;
-      if (n < 0 || n > MAX_N) return;
-      let cost, b = base, f;
-      if (n === 0) { cost = 0.3; f = { finger:'0', ext:'' }; }
-      else if ((f = fingerIn(n, base))) { cost = 1 + 0.08 * n + (f.ext ? 0.8 : 0); }
-      else { b = newBaseFor(n); f = fingerIn(n, b); cost = 2.2 + 0.08 * n; }
-      if (!best || cost < best.cost) best = { cost, si, n, base: b, ...f };
-    });
+    const best = fingerNext(note, base);
     if (best && best.n > 0) base = best.base;
     return best;
   });
 }
 
 // Fingerings checked by a cellist (Emily, as taught for ABRSM), used instead of the ones worked out above.
-// Two octaves going up; coming down is the same in reverse, and one octave is the first half.
-// Written string by string: the finger for each note, 0 = open string, x = that finger stretches,
+// Two octaves going up; coming down is the same in reverse, and one octave is the first half (if that stays in 1st position).
+// Written string by string: the finger for each note, 0 = open string, x = the hand is stretched for that finger,
 // @n = the hand moves so that its 1st finger sits n semitones above the open string (it starts in 1st position, @2).
 const CHECKED_FINGERINGS = {
   Eb: {
@@ -755,12 +758,18 @@ const CHECKED_FINGERINGS = {
     harmonic: 'C: 0 1 2 4 | G: 0 x1 3 4 | D: 0 x1 2 4 x1@7 3 4',
     arpeggio: 'C: 0 2 | G: 0 4 | D: x1 4 | A: 2',
   },
+  Bb: {
+    scale:    'G: 2 4 | D: 0 x1 2 4 | A: 0 x1 2 1@5 2 4 1@10 x2 x3',
+    arpeggio: 'G: 2 1@7 4 | D: 2 1@12 x3 | A: 2',
+  },
+  gm: {
+    harmonic: 'G: 0 1 2 4 | D: 0 x1 3 4 | A: 0 x1 2 4 x1@7 3 4',
+    arpeggio: 'G: 0 2 | D: 0 1@5 4 | A: 1 4@7',
+  },
 };
-// The checked fingering for a whole line of notes, or null if there isn't one for it.
-function checkedFingerings(key, what, octs, notes) {
-  const text = octs <= 2 && CHECKED_FINGERINGS[key.id] && CHECKED_FINGERINGS[key.id][what];
-  if (!text) return null;
-  const up = [];
+// One written-out fingering as a list of placements: string, hand position, finger, note.
+function readChecked(text) {
+  const out = [];
   let base = 2;
   text.split('|').forEach(part => {
     const [name, fingers] = part.trim().split(': ');
@@ -768,14 +777,65 @@ function checkedFingerings(key, what, octs, notes) {
     fingers.split(' ').forEach(t => {
       const [, x, finger, , move] = t.match(/^(x?)([0-4])(@(\d+))?$/);
       if (move) base = +move;
-      up.push({ si, base, finger, ext: !x ? '' : finger === '1' ? 'backward extension' : 'forward extension' });
+      const ext = !x ? '' : finger === '1' ? 'backward extension' : 'forward extension';
+      const n = finger === '0' ? 0 : base + +finger - 1 + (!x ? 0 : finger === '1' ? -1 : 1);
+      out.push({ si, base, finger, ext, n, checked: true, midi: STRINGS[si].midi + n });
     });
   });
+  return out;
+}
+// The checked fingering for a whole scale or arpeggio, or null if there isn't one for it.
+function checkedFingerings(key, what, octs, notes) {
+  const text = octs <= 2 && CHECKED_FINGERINGS[key.id] && CHECKED_FINGERINGS[key.id][what];
+  if (!text) return null;
   const top = (notes.length - 1) / 2;   // the line goes up to its middle note and back down
-  return notes.map((note, i) => {
-    const f = up[i <= top ? i : 2 * top - i];
-    return { ...f, n: note.midi - STRINGS[f.si].midi };
+  const up = readChecked(text).slice(0, top + 1);
+  if (octs === 1 && up.some(p => p.base !== 2)) return null;
+  return notes.map((note, i) => up[i <= top ? i : 2 * top - i]);
+}
+
+// Sight Reading: the tune can go anywhere, so each note is chosen from the placements used in the checked
+// scales and arpeggios with this key signature (the major and its relative minor), picking the set that needs
+// the fewest hand moves. A move that the checked scale makes itself, between the same two notes, counts for less.
+// `highest` is the highest hand position the level allows. Notes with no checked placement are worked out as before.
+function sightFingerings(key, notes, highest) {
+  const lines = SCALE_KEYS.filter(k => k.sharps === key.sharps && k.flats === key.flats && CHECKED_FINGERINGS[k.id])
+    .flatMap(k => Object.values(CHECKED_FINGERINGS[k.id]).map(readChecked));
+  if (!lines.length) return computeFingerings(notes);
+  const id = p => [p.si, p.n, p.finger, p.finger === '0' ? '' : p.base, !!p.checked].join();
+  const places = {}, moves = new Set();
+  lines.forEach(line => line.forEach((p, i) => {
+    if (p.base > highest && p.n) return;
+    (places[p.midi] = places[p.midi] || {})[id(p)] = p;
+    if (i) { const q = line[i - 1]; moves.add(id(q) + '>' + id(p)); moves.add(id(p) + '>' + id(q)); }
+  }));
+  // each path = the best way found so far to reach one placement: its cost, the hand position, and the placements used
+  let paths = [{ cost: 0, base: 2, thumb: false, used: [] }];   // (hands start in 1st position)
+  notes.forEach(note => {
+    const next = [];
+    const extend = (path, p) => {
+      const last = path.used[path.used.length - 1];
+      let cost = path.cost + 0.1 * (p.n ? Math.max(0, p.base - 2) : 0);   // lower positions first, if all else is equal
+      if (last) cost += 0.3 * Math.abs(last.si - p.si);
+      if (p.n && p.base !== path.base) cost += last && moves.has(id(last) + '>' + id(p)) ? 3 : (last && !last.n ? 5 : 10) + Math.abs(p.base - path.base);
+      // a stretched hand and a normal one don't mix on neighbouring notes
+      else if (last && p.n && last.n && last.midi !== p.midi && +p.finger > 1 && +last.finger > 1 && p.ext !== last.ext) cost += 2;
+      next.push({ cost, base: p.n ? p.base : path.base, thumb: p.n ? inThumb(p) : path.thumb, used: [...path.used, p] });
+    };
+    const checked = Object.values(places[note.midi] || {});
+    paths.forEach(path => {
+      if (checked.length) checked.forEach(p => extend(path, p));
+      else { const p = fingerNext(note, path.thumb ? path.base : Math.min(path.base, 11)); extend(path, { ...p, midi: note.midi }); }
+    });
+    // keep the cheapest path to each place the hand can be
+    const best = {};
+    next.forEach(path => {
+      const k = id(path.used[path.used.length - 1]) + '/' + path.base + path.thumb;
+      if (!best[k] || path.cost < best[k].cost) best[k] = path;
+    });
+    paths = Object.values(best);
   });
+  return paths.reduce((x, y) => y.cost < x.cost ? y : x).used;
 }
 
 // ---------- Exercise generation ----------
@@ -814,7 +874,8 @@ function generate() {
       i = Math.max(0, Math.min(pool.length - 1, ni));
     }
   }
-  startLine(key, out.map(m => spell(m, spelling)), out.map(() => level.clef));
+  const notes = out.map(m => spell(m, spelling));
+  startLine(key, notes, out.map(() => level.clef), sightFingerings(key, notes, level.highest || 12));
 }
 
 // A spelled note `deg` scale steps above the home note (deg may pass 7 for higher octaves).
@@ -1135,13 +1196,13 @@ function renderBoard() {
 
   // hand-frame band for the current position
   if (f && show && f.n > 0) {
-    const lo = f.base >= 12 ? f.base : Math.min(f.base, f.n);
-    const hi = f.base >= 12 ? f.base + 4 : Math.max(f.base + 3, f.n);
+    const lo = inThumb(f) ? f.base : Math.min(f.base, f.n);
+    const hi = inThumb(f) ? f.base + 4 : Math.max(f.base + 3, f.n);
     const y1 = yForN(hi) - 10, y2 = yForN(lo) + 10;
     const bx1 = xForString(3, y2) - 30, bx2 = xForString(0, y2) + 30;
     el('rect', { x:bx1, y:y1, width:bx2 - bx1, height:y2 - y1, fill:'#b4452f', opacity:0.14, rx:6 }, svg);
     const t = el('text', { x:290, y:(y1 + y2) / 2 + 4, 'text-anchor':'end', 'font-size':11, fill:'#b4452f', 'font-weight':700 }, svg);
-    t.textContent = f.base >= 12 ? 'thumb' : (POS_NAMES[f.base] || 'upper') + (POS_NAMES[f.base] ? ' pos.' : '');
+    t.textContent = inThumb(f) ? 'thumb' : POS_NAMES[f.base] + ' pos.';
   }
 
   // semitone guide lines
@@ -1262,7 +1323,7 @@ function renderInfo() {
   big.classList.toggle('hidden', !showName);
   $('fString').textContent = show ? `${STRINGS[f.si].name} string` : '?';
   $('fFinger').textContent = show ? (f.finger === '0' ? 'Open string (0)' : f.finger === 'T' ? 'Thumb' : `${f.finger}${f.ext ? ' — ' + f.ext : ''}`) : '?';
-  $('fPos').textContent = show ? (f.n === 0 ? '—' : posName(f.base)) : '?';
+  $('fPos').textContent = show ? (f.n === 0 ? '—' : posName(f)) : '?';
   $('fFreq').textContent = showName ? `${midiToFreq(note.midi).toFixed(1)} Hz` : '?';
   renderScore();
 }
