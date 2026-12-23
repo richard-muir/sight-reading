@@ -216,6 +216,8 @@ async function runScales(name, contextOptions) {
     ['cm', 'scale', '0 1 2 4 0 1 3 4 0 1 2 4 1 3 4'], ['cm', 'arpeggio', '0 2 0 4 1 4 2'],
     ['Bb', 'scale', '2 4 0 1 2 4 0 1 2 1 2 4 1 2 3'], ['Bb', 'arpeggio', '2 1 4 2 1 3 2'],
     ['gm', 'scale', '0 1 2 4 0 1 3 4 0 1 2 4 1 3 4'], ['gm', 'arpeggio', '0 2 0 1 4 1 4'],
+    ['F', 'scale', '4 0 1 2 4 0 1 2 4 0 1 2 4 1 2'], ['F', 'arpeggio', '4 1 4 2 1 4 2'],
+    ['dm', 'scale', '1 3 4 0 1 2 4 0 1 2 4 0 1 3 4'], ['dm', 'arpeggio', '1 4 1 0 2 0 4'],
   ];
   for (const [k, t, up] of checked) {
     await setKey(k); await setType(t);
