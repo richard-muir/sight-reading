@@ -120,6 +120,27 @@ async function run(name, contextOptions) {
   const setPitch = hz => page.evaluate(f => { window.__osc.frequency.value = f; }, hz);
   const targetHz = async () => parseFloat(await page.textContent('#fFreq'));
 
+  // the pitch meter: a whole tone out sits just inside the end, and the green zone matches the tolerance setting
+  const meter = () => page.evaluate(() => {
+    const m = document.querySelector('.pitch-row .meter'), b = m.getBoundingClientRect(), left = b.x + m.clientLeft, half = m.clientWidth / 2;
+    const at = x => (x - left - half) / half;   // -1 = left end, 0 = middle, 1 = right end
+    const n = m.querySelector('.needle').getBoundingClientRect(), z = m.querySelector('.zone').getBoundingClientRect();
+    return { needle: at(n.x + n.width / 2), needleEnds: [at(n.x), at(n.right)], zone: [at(z.x), at(z.right)] };
+  });
+  const inTune = await targetHz();
+  for (const [semis, side] of [[2, 1], [-2, -1]]) {
+    await setPitch(inTune * Math.pow(2, semis / 12));
+    await page.waitForTimeout(700);
+    const m = await meter();
+    if (m.needle * side < 0.9 || m.needleEnds.some(e => Math.abs(e) > 1)) problems.push(`a whole tone ${side > 0 ? 'sharp' : 'flat'} should show just inside the end of the meter (needle at ${m.needle.toFixed(2)})`);
+    if (side > 0) await page.locator('.staff-card').screenshot({ path: path.join(outDir, `${name}-meter-tone-sharp.png`) });
+  }
+  for (const tol of [15, 40, 25]) {
+    await page.selectOption('#tol', String(tol), { force: true });
+    const m = await meter(), want = tol / 212;
+    if (Math.abs(m.zone[0] + want) > 0.015 || Math.abs(m.zone[1] - want) > 0.015) problems.push(`the green zone does not match a tolerance of ${tol} cents (${m.zone.map(v => v.toFixed(3))})`);
+  }
+
   // play three correct notes
   for (let i = 0; i < 3; i++) {
     await setPitch(await targetHz());

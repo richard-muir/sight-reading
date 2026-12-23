@@ -83,8 +83,10 @@
   .heard { display: flex; align-items: baseline; gap: 12px; }
   .heard .val { font-size: 28px; font-weight: 700; font-family: Georgia, serif; min-width: 70px; }
   .heard .sub { color: var(--muted); }
-  .meter { position: relative; height: 34px; margin: 10px 0 6px; border-radius: 8px; background: linear-gradient(90deg, #f3d8d0, #f8ecd2 35%, var(--ok-soft) 45%, var(--ok-soft) 55%, #f8ecd2 65%, #f3d8d0); border: 1px solid var(--line); }
-  .meter .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--ok); opacity: .6; }
+  .meter { position: relative; height: 34px; margin: 10px 0 6px; border-radius: 8px; background: linear-gradient(90deg, #f3d8d0, #f8ecd2 35%, #f8ecd2 65%, #f3d8d0); border: 1px solid var(--line); }
+  /* the tolerance: a hard-edged green zone, sized by showTolerance() */
+  .meter .zone { position: absolute; top: 0; bottom: 0; box-sizing: border-box; background: #c3e6cd; border: solid #7dbb90; border-width: 0 1px; }
+  .meter .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ok); opacity: .6; }
   .meter .needle { position: absolute; top: 3px; bottom: 3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); left: 50%; transition: left .08s linear; opacity: .25; }
   .meter .needle.live { opacity: 1; }
   .meter-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
@@ -547,7 +549,7 @@
     <!-- the pitch meter: one line under the staff, its label then the meter -->
     <div class="pitch-row">
       <h3>Pitch meter</h3>
-      <div class="meter"><div class="mid"></div><div class="needle" id="needle"></div></div>
+      <div class="meter"><div class="zone" id="tolZone"></div><div class="mid"></div><div class="needle" id="needle"></div></div>
     </div>
     <!-- readouts the app still writes to (tools/check.js reads the score), kept out of sight -->
     <div class="tuner-hidden" hidden>
@@ -1730,12 +1732,21 @@ function setHeard(name, sub, shortSub) {
   $('heardNote').textContent = name; $('heardSub').textContent = sub;
   $('mtNote').textContent = name; $('mtSub').textContent = shortSub;
 }
+// The meter reaches a little past a whole tone (200 cents) each way, so a note exactly
+// a tone out still shows, just inside the end. Anything further out waits at the end.
+const METER_REACH = 212;
+const meterPos = cents => 50 + Math.max(-50, Math.min(50, cents / METER_REACH * 50));
+function showTolerance() {
+  const z = $('tolZone');
+  z.style.left = meterPos(-settings.tol) + '%';
+  z.style.right = (100 - meterPos(settings.tol)) + '%';
+}
 function setNeedle(cents) {
   for (const id of ['needle', 'mtNeedle']) {
     const n = $(id);
     if (cents == null) { n.classList.remove('live'); continue; }
     n.classList.add('live');
-    n.style.left = (50 + Math.max(-50, Math.min(50, cents))) + '%';
+    n.style.left = meterPos(cents) + '%';
   }
 }
 
@@ -1751,6 +1762,7 @@ function fillSelects() {
   $('style').value = settings.style;
   $('bpm').value = settings.bpm;
   $('tol').value = String(settings.tol);
+  showTolerance();
   $('a4').value = settings.a4;
   syncNamesBtn();
   syncKeyEnabled();
@@ -1806,6 +1818,7 @@ bind('length', 'length', Number, true);
 bind('style', 'style', String, true);
 bind('bpm', 'bpm', Number, false);
 bind('tol', 'tol', Number, false);
+$('tol').addEventListener('change', showTolerance);
 bind('a4', 'a4', v => Math.max(400, Math.min(460, Number(v) || 440)), false);
 const HINT_WORDS = { on:'ON', off:'OFF', hide:'HIDE UNTIL PLAYED' };
 function syncNamesBtn() {
