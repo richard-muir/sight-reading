@@ -1547,12 +1547,11 @@ function playAll(loop) {
   if (loop) keepAwake(btn);
   const beat = () => 60000 / Math.max(30, Math.min(200, settings.bpm));
   const start = state.idx >= state.notes.length - 1 ? 0 : state.idx;
-  // a count-in (4, 3, 2, 1 on the button) to get into position; pressing the button again cancels it.
-  // Scales and Arpeggios: four metronome ticks at the chosen speed. Sight Reading: four silent seconds.
-  const scales = document.body.classList.contains('mode-scales');
-  const COUNT = 4, step = scales ? beat() : 1000, lead = COUNT * step;
+  // a count-in to get into position: 4, 3, 2, 1 on the button, with a metronome tick on each, at the chosen speed.
+  // Pressing the button again cancels it.
+  const COUNT = 4, step = beat(), lead = COUNT * step;
   let due = performance.now() + lead;        // when the next note should sound
-  for (let c = COUNT; c >= 1; c--) playAllTimers.push(setTimeout(() => { btn.textContent = String(c); if (scales) playTick(); }, (COUNT - c) * step));
+  for (let c = COUNT; c >= 1; c--) playAllTimers.push(setTimeout(() => { btn.textContent = String(c); playTick(); }, (COUNT - c) * step));
   const playNote = i => {
     const last = i === state.notes.length - 1, ms = beat(), now = performance.now();
     btn.textContent = '■ Stop';
@@ -1564,7 +1563,8 @@ function playAll(loop) {
       else if (loop) playNote(1);            // the last note was also the first of the next time round
       else {
         stopPlayAll();
-        if (scales) { state.idx = 0; render(); }   // back to the beginning, ready for another go
+        // a scale goes back to the beginning, ready for another go; Sight Reading stays at the end
+        if (document.body.classList.contains('mode-scales')) { state.idx = 0; render(); }
       }
     }, due - now)];
     // while that shared note sounds, go back to the beginning of the staff

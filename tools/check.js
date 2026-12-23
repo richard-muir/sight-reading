@@ -206,17 +206,30 @@ async function run(name, contextOptions) {
   const verdict = await page.textContent('#verdict');
   if (!/too high/.test(verdict)) problems.push(`a wrong note gave the verdict "${verdict}"`);
 
-  // Play all counts in 4, 3, 2, 1 on its button before the first note, then shows Stop
+  // Play all counts in 4, 3, 2, 1 with a tick on each at the chosen speed, then shows Stop, plays once and stays at the end
   await page.click('#micBtn');
-  await page.click('#playAllBtn'); await page.waitForTimeout(100);
-  const c1 = (await page.textContent('#playAllBtn')).trim();
-  await page.waitForTimeout(1000);
-  const c2 = (await page.textContent('#playAllBtn')).trim();
-  await page.waitForTimeout(3100);
-  const c3 = (await page.textContent('#playAllBtn')).trim();
-  if (c1 !== '4' || c2 !== '3' || !/Stop/.test(c3)) problems.push(`Play all count-in showed "${c1}", "${c2}", then "${c3}"`);
+  await page.evaluate(() => {
+    const b = document.getElementById('bpm'); b.value = 120; b.dispatchEvent(new Event('change', { bubbles: true }));
+    const start = OscillatorNode.prototype.start;   // the ticks are the only triangle waves
+    window.__ticks = [];
+    OscillatorNode.prototype.start = function (...a) {
+      if (this.type === 'triangle') window.__ticks.push({ t: performance.now(), label: document.querySelector('#playAllBtn').textContent });
+      return start.apply(this, a);
+    };
+  });
+  if (await page.isVisible('#playLoopBtn')) problems.push('Play continuous should only be on Scales and Arpeggios');
+  await page.click('#playAllBtn');
+  await page.waitForTimeout(2200);
+  const ticks = await page.evaluate(() => window.__ticks);
+  if (ticks.map(t => t.label).join() !== '4,3,2,1') problems.push(`the Play all count-in should tick on 4, 3, 2, 1, found "${ticks.map(t => t.label).join()}"`);
+  ticks.forEach((t, i) => { if (i && Math.abs(t.t - ticks[i - 1].t - 500) > 200) problems.push(`the Play all ticks are not at the chosen speed (${Math.round(t.t - ticks[i - 1].t)}ms)`); });
+  if (!/Stop/.test(await page.textContent('#playAllBtn'))) problems.push('Play all did not turn into Stop after the count-in');
   await page.click('#playAllBtn');
   if (!/Play all/.test(await page.textContent('#playAllBtn'))) problems.push('pressing Stop did not stop Play all');
+  await page.click('#newBtn'); await page.click('#playAllBtn');
+  await page.waitForTimeout(2000 + (notes + 2) * 500);
+  const end = await page.textContent('#score');
+  if (!end.startsWith(`Note ${notes} of ${notes} `) || !/Play all/.test(await page.textContent('#playAllBtn'))) problems.push(`Play all should finish and stay on the last note, found "${end}"`);
 
   const shot = path.join(outDir, `check-${name}.png`);
   await page.screenshot({ path: shot, fullPage: true });
