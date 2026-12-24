@@ -604,6 +604,20 @@ async function runStats(name, contextOptions) {
   for (const [id, v, what] of [['#tol', '15', '1 octave · HARD'], ['#tol', '40', '1 octave · EASY'], ['#scOct', '2', '2 octaves · EASY']]) {
     await choose(id, v); await expect(`C major arpeggio / ${what} / none / `, `after changing ${id}`);
   }
+  // out of tune: 30 cents sharp for a second is a miss (orange) on MEDIUM and HARD but not on EASY; a quick adjustment is never one
+  await choose('#scOct', '1');
+  const second = async (tol, cents, ms) => {
+    await choose('#tol', tol); await setPitch(0.0001); await page.click('#newBtn'); await page.waitForTimeout(450);
+    const hz = parseFloat(await page.textContent('#fFreq'));
+    await setPitch(hz * Math.pow(2, cents / 1200)); await page.waitForTimeout(ms); await setPitch(hz);
+    await page.waitForFunction(() => parseInt(document.getElementById('score').textContent.slice(5)) > 1, null, { timeout: 8000 });
+    return page.evaluate(() => document.querySelector('#staff .note-g[data-i="0"] ellipse').getAttribute('fill') === '#c07f0c' ? 'orange' : 'green');
+  };
+  for (const [tol, cents, ms, want] of [['40', 30, 1000, 'green'], ['25', 30, 1000, 'orange'], ['25', -30, 1000, 'orange'], ['15', 20, 1000, 'orange'], ['25', 20, 1000, 'green'], ['25', 35, 250, 'green'], ['25', 300, 1000, 'orange']]) {
+    const got = await second(tol, cents, ms);
+    if (got !== want) problems.push(`tolerance ${tol}, ${cents} cents out for ${ms}ms: the note should be ${want}, found ${got}`);
+  }
+  await setPitch(0.0001);
   await choose('#tol', '25'); await choose('#scOct', '1'); await page.click('#btnScale');
   await expect('C major scale / 1 octave · MEDIUM / none / ', 'on the scale');
   await page.reload(); await page.click('#btnArp');

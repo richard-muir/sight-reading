@@ -1738,12 +1738,14 @@ function playAll(loop) {
 let mic = null; // { stream, analyser, buf, src }
 let lastDetect = 0;
 const recent = [];
-let holdStart = null, lastGoodAt = 0, wrongStart = null, wrongNote = null, advancing = false;
+let holdStart = null, lastGoodAt = 0, wrongStart = null, wrongAt = 0, advancing = false;
 // A held note survives short blips (a bow change, a scratchy moment, a reading
 // that jumps an octave or wobbles out of tune) as long as they are shorter than this.
 const HOLD_NEEDED = 280, HOLD_GRACE = 350;
 
-function resetHold() { holdStart = null; lastGoodAt = 0; wrongStart = null; wrongNote = null; recent.length = 0; }
+function resetHold() { holdStart = null; lastGoodAt = 0; wrongStart = null; recent.length = 0; }
+// How long a wrong or out-of-tune note must be held before the note counts as missed (it then turns orange, not green).
+const MISS_AFTER = 600;
 // Called on a reading that isn't the right note in tune: only give up on the
 // hold once the right note has been missing for longer than the grace period.
 function holdSlipping(now) {
@@ -1881,17 +1883,16 @@ function evaluate(freq, now) {
     // a short wobble or octave jump while holding the right note: ignore it
     if (holdSlipping(now)) return;
     const semis = nearest - target;
+    // the clock starts again when the pitch moves by more than a quarter tone: sliding into place is not a miss
+    if (wrongStart == null || Math.abs(midiF - wrongAt) > 0.5) { wrongStart = now; wrongAt = midiF; }
+    const held = now - wrongStart > MISS_AFTER;
+    if (held) state.missed[state.idx] = true;
     if (semis === 0) {
       setVerdict(cents < 0 ? `Right note, a little flat (${Math.round(cents)}¢) — move up slightly.` : `Right note, a little sharp (+${Math.round(cents)}¢) — move down slightly.`, 'warn');
-      wrongStart = null;
-    } else {
-      if (wrongNote !== nearest) { wrongNote = nearest; wrongStart = now; }
+    } else if (held) {
       const dir = semis < 0 ? 'too low' : 'too high';
       const amount = Math.abs(semis) === 12 ? 'an octave' : Math.abs(semis) === 1 ? 'a semitone' : `${Math.abs(semis)} semitones`;
-      if (now - wrongStart > 600) {
-        if (!state.missed[state.idx]) { state.missed[state.idx] = true; }
-        setVerdict(`That's ${midiName(nearest)} — ${amount} ${dir}.`, 'bad');
-      }
+      setVerdict(`That's ${midiName(nearest)} — ${amount} ${dir}.`, 'bad');
     }
   }
 }
