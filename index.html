@@ -69,7 +69,7 @@
     .transport { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 6px; }
     .transport button { padding: 9px 2px; white-space: nowrap; justify-content: center; text-align: center; }
     #app .transport button:not(#micBtn) { font-size: clamp(13px, 4vw, 16px); }
-    /* Scales and Arpeggios has four: Play note and Start again, then Play once and Play continuous */
+    /* scales and arpeggios have four: Play note and Start again, then Play once and Play continuous */
     body.mode-scales .transport { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     body.mode-scales #newBtn { order: 1; }
     body.mode-scales #playAllBtn, body.mode-scales #playLoopBtn { order: 2; }
@@ -117,6 +117,8 @@
   body:not(.view-home) #home { display:none; }
   body.view-home { background:#072229; }
   body.mode-scales .sight-ctl, body:not(.mode-scales) .scale-ctl { display: none !important; }
+  /* practice-ctl: the Practice Pages (one key: Scale, Arpeggio or Sight Reading); star-ctl: Sight Reading in the keys picked on the star */
+  body.practice .star-ctl, body:not(.practice) .practice-ctl { display: none !important; }
   .ex-title { margin: 0 0 6px; font-weight: 600; font-size: 15px; }
   .ex-title .sub { color: var(--muted); font-weight: 400; font-size: 13px; }
   @media (max-width: 760px) {
@@ -283,8 +285,8 @@
   }
   /* both Exercise Pages, kept clean: no keyboard instructions in the Stats box */
   #app .info-card .help { display:none; }
-  /* and on the Scales and Arpeggios page: no sharps/flats line, no title over the staff, no note count */
-  body.mode-scales #app #khSig, body.mode-scales #app #exTitle { display:none; }
+  /* and on the Practice Pages: no sharps/flats line, no title over the staff, no note count */
+  body.practice #app #khSig, body.practice #app #exTitle { display:none; }
   #app .heard .val, #app .mini-tuner .mt-note { color:#e6cf92; font-family:"Fell",Georgia,serif; }
   #app .heard .sub, #app .mini-tuner .mt-sub, #app .meter-scale { color:#a8a07f; }
   #app .meter { border:2px solid #8f7646; box-shadow: inset 0 2px 6px rgba(0,0,0,.35), 0 0 0 1px #3d2e14; }
@@ -294,7 +296,7 @@
   #app .verdict.ok { color:var(--ok); } #app .verdict.bad { color:var(--accent); } #app .verdict.warn { color:var(--warn); }
   #app .help { color:#a8a07f; }
   #app kbd { background:linear-gradient(#e6cf95,#b8994f); color:#1f1508; border:1px solid #4d3b1a; border-bottom-width:2px; }
-  /* the Scales page title panel */
+  /* the Practice Pages' title panel */
   #app .keyhead { display:flex; align-items:center; gap:18px 26px; flex-wrap:wrap; margin-top:12px; }
   #app .kh-sig { flex:none; background:linear-gradient(#f7efda,#efe4c8); border-radius:6px; padding:4px 10px; line-height:0;
     box-shadow: inset 0 0 0 2px #8f7646, inset 0 0 0 3px #3d2e14, inset 0 3px 10px rgba(60,40,10,.35); }
@@ -306,7 +308,7 @@
   #app .kh-toggle { display:flex; gap:12px; }
   /* on a wide screen the two pairs sit side by side, with a wider gap between them so they read as two pairs */
   @media (min-width: 981px) { #app .kh-toggles { flex-direction:row; gap:44px; } }
-  #app button.sq { width:96px; height:96px; justify-content:center; font-size:19px; border-radius:8px; }
+  #app button.sq { text-align:center; line-height:1.15; width:96px; height:96px; justify-content:center; font-size:19px; border-radius:8px; }
   #app button.sq[aria-pressed="false"] { opacity:.45; filter:saturate(.5) brightness(.8); }
   #app button.sq[aria-pressed="true"] { background:linear-gradient(#fff0c2 0%,#e8c97f 50%,#bf9a52 100%); transform:translateY(2px);
     box-shadow: inset 0 1px 0 #fff8e0, 0 0 0 #3a2b12, 0 0 16px rgba(245,215,135,.6); }
@@ -351,7 +353,7 @@
     #app .staff-card .cur-key .kh-sig svg { height:26px; }
     #app .staff-card .cur-key #thisKey { font-size:17px; white-space:nowrap; }
     #app .staff-card .pitch-row { order:3; gap:10px; }
-    body:not(.mode-scales) #app .staff-card .pitch-row { grid-column:2; }
+    body:not(.practice) #app .staff-card .pitch-row { grid-column:2; }
     #app .staff-card .pitch-row h3 { font-size:12px; letter-spacing:.08em; padding:2px 8px 1px; }
     #app .staff-card .pitch-row .meter { height:25px; }
     #app .staff-card .transport { order:4; display:flex; flex-wrap:nowrap; gap:8px; }
@@ -485,9 +487,9 @@
   <svg id="helpLines" aria-hidden="true"><defs><marker id="helpArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#f3e3b3"/></marker></defs></svg>
   <div class="helpbox" id="hb0">What do you want to do?</div>
   <div class="helpbox" id="hb1"><b>PRACTICE SIGHT READING.</b><span class="more"> Select the keys you’d like to work on. You can select more than one</span></div>
-  <div class="helpbox" id="hb2"><b>PRACTICE SCALES AND ARPEGGIOS.</b><span class="more"> Double-tap the key you’d like to work on</span></div>
+  <div class="helpbox" id="hb2"><b>PRACTICE ONE KEY: SCALES, ARPEGGIOS AND SIGHT READING.</b><span class="more"> Double-tap the key you’d like to work on</span></div>
   <div class="helpbox" id="hb3">Now tap here for sight reading exercises</div>
-  <div class="helpbox" id="hb4"><b>PRACTICE SCALES AND ARPEGGIOS.</b> Now select your key</div>
+  <div class="helpbox" id="hb4"><b>PRACTICE ONE KEY.</b> Now select your key</div>
 </div>
 </div>
 </section>
@@ -497,8 +499,8 @@
 </header>
 
 <div class="wrap" id="main">
-  <!-- Scales page: the key chosen on the star, its key signature, the two-spellings buttons (two keys only) and the Scale / Arpeggio buttons -->
-  <div class="card keyhead scale-ctl">
+  <!-- Practice Pages: the key chosen on the star, its key signature, the two-spellings buttons (two keys only) and the Scale / Arpeggio / Sight Reading buttons -->
+  <div class="card keyhead practice-ctl">
     <div class="kh-sig"><svg id="sigStaff" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div>
     <div class="kh-text"><h2 id="khName"></h2><p id="khSig"></p></div>
     <div class="kh-toggles">
@@ -507,15 +509,16 @@
         <button type="button" class="sq" id="btnSharps" data-spell="sharps"></button>
         <button type="button" class="sq" id="btnFlats" data-spell="flats"></button>
       </div>
-      <div class="kh-toggle" id="typeToggle" role="group" aria-label="Scale or arpeggio">
+      <div class="kh-toggle" id="typeToggle" role="group" aria-label="Scale, arpeggio or sight reading">
         <button type="button" class="sq" id="btnScale" data-type="scale">Scale</button>
         <button type="button" class="sq" id="btnArp" data-type="arpeggio">Arpeggio</button>
+        <button type="button" class="sq" id="btnSight" data-type="sight">Sight Reading</button>
       </div>
     </div>
   </div>
 
   <!-- Sight Reading page: the title and the keys picked on the star (this exercise's key is shown with the staff) -->
-  <div class="card keyhead sight-ctl">
+  <div class="card keyhead star-ctl">
     <div class="kh-text sr"><h2>Sight Reading</h2><p class="kh-keysline">Keys: <span id="starKeys"></span></p></div>
   </div>
 
@@ -570,7 +573,7 @@
   <div class="card staff-card">
     <p class="ex-title scale-ctl" id="exTitle"></p>
     <!-- Sight Reading: this exercise's key, as a key signature and its name -->
-    <div class="cur-key sight-ctl"><div class="kh-sig"><svg id="sigStaffSR" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div><span id="thisKey" class="this"></span></div>
+    <div class="cur-key star-ctl"><div class="kh-sig"><svg id="sigStaffSR" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div><span id="thisKey" class="this"></span></div>
     <div class="staff-scroll"><svg id="staff" xmlns="http://www.w3.org/2000/svg"></svg>
       <!-- under the key signature, level with their rows: each cycles on, off, hide until played -->
       <button type="button" class="hintbtn" id="namesBtn" data-what="Note names" aria-label="Note names">NOTE</button>
@@ -709,7 +712,7 @@ const STRINGS = [
 const MAX_N = 24; // semitones above the open string we draw/allow (two octaves)
 
 const LEVELS = [
-  { id:'open',   name:'Open strings',                    clef:'bass',   min:36, max:57, only:[36,43,50,57], forceKey:'C' },
+  { id:'open',   name:'Open strings',                    clef:'bass',   min:36, max:57, only:[36,43,50,57] },
   { id:'cg1',    name:'1st position — C & G strings',     clef:'bass',   min:36, max:48, highest:2 },
   { id:'da1',    name:'1st position — D & A strings',     clef:'bass',   min:50, max:62, highest:2 },
   { id:'all1',   name:'1st position — all strings',       clef:'bass',   min:36, max:62, highest:2 },
@@ -760,7 +763,7 @@ const ALL_SHARPS = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','
 const ALL_FLATS  = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 // Name of any pitch. In a scale with a sharps or flats choice, the name follows that choice.
 function midiName(m) {
-  const twoWay = settings.tab === 'scales' && spellingsOf(state.key.id);
+  const twoWay = spellingsOf(state.key.id);
   const names = !twoWay ? SHARP_NAMES : state.key.sharps ? ALL_SHARPS : ALL_FLATS;
   return names[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
 }
@@ -942,23 +945,50 @@ function sightFingerings(key, notes, highest) {
 }
 
 // ---------- Exercise generation ----------
+// The Practice Pages (one key) and Sight Reading from the star (one or more keys) share all of this.
+const onPractice = () => document.body.classList.contains('practice');
+const isKeyNote = (midi, key) => ((midi - LETTER_PC[key.li] - key.acc) % 12 + 12) % 12 === 0;
+// Can this level be played in this key? Only Open strings is fussy: its four notes must be in the key, one being the key note.
+function levelFits(level, key) {
+  if (!level.only) return true;
+  const spelling = keySpelling(key);
+  return level.only.every(m => spelling[m % 12]) && level.only.some(m => isKeyNote(m, key));
+}
+// The level in use: on a Practice Page whose key has no open-strings exercise, the next level up stands in for it.
+function sightLevel() {
+  const level = LEVELS.find(l => l.id === settings.level) || LEVELS[0];
+  return onPractice() && !levelFits(level, practiceKey()) ? LEVELS.find(l => l.id === 'cg1') : level;
+}
+const practiceKey = () => SCALE_KEYS.find(k => k.id === settings.scKey) || SCALE_KEYS[0];
+// The keys an exercise can be in: the Practice Page's own, or the major and the minor of each point picked on the star.
+function sightKeys(level) {
+  if (onPractice()) return [practiceKey()];
+  const both = STAR_KEYS.map(id => KEYS.find(k => k.id === id))
+    .flatMap(p => SCALE_KEYS.filter(k => k.sharps === p.sharps && k.flats === p.flats));
+  const fit = both.filter(k => levelFits(level, k));
+  return fit.length ? fit : SCALE_KEYS.filter(k => !k.sharps && !k.flats);   // open strings, and no picked key suits them
+}
 function generate() {
   stopPlayAll();                             // a new line of notes: stop playing the old one
   if (settings.tab === 'scales') { generateScale(); return; }
-  const level = LEVELS.find(l => l.id === settings.level);
-  const pickId = STAR_KEYS[Math.floor(Math.random() * STAR_KEYS.length)];   // one of the star's keys, at random
-  const key = KEYS.find(k => k.id === (level.forceKey || pickId));
-  $('thisKey').textContent = key.label;
+  const level = sightLevel();
+  const choices = sightKeys(level), key = choices[Math.floor(Math.random() * choices.length)];   // one of the chosen keys, at random
+  $('thisKey').textContent = key.name;
   drawKeySig($('sigStaffSR'), key);
+  if (onPractice()) showKeyHead(key);
   const spelling = keySpelling(key);
   let pool = [];
   if (level.only) pool = level.only.slice();
   else for (let m = level.min; m <= level.max; m++) if (spelling[m % 12]) pool.push(m);
   const len = settings.length;
   const out = [];
+  // Emily's rule: every exercise begins on the key note (in any octave the level reaches)
+  const homes = pool.map((m, i) => i).filter(i => isKeyNote(pool[i], key));
+  const start = homes[Math.floor(Math.random() * homes.length)];
   if (settings.style === 'random' || pool.length <= 4) {
-    let prev = -1;
-    for (let i = 0; i < len; i++) {
+    let prev = start;
+    out.push(pool[start]);
+    for (let i = 1; i < len; i++) {
       let j; do { j = Math.floor(Math.random() * pool.length); } while (pool.length > 1 && j === prev);
       prev = j; out.push(pool[j]);
     }
@@ -966,7 +996,7 @@ function generate() {
     const steps = settings.style === 'step'
       ? [[1,.6],[2,.28],[3,.07],[4,.05]]
       : [[1,.35],[2,.25],[3,.15],[4,.15],[5,.05],[7,.05]];
-    let i = Math.floor(pool.length * (0.3 + Math.random() * 0.4));
+    let i = start;
     let dir = Math.random() < .5 ? -1 : 1;
     for (let k = 0; k < len; k++) {
       out.push(pool[i]);
@@ -1467,7 +1497,7 @@ function renderScore() {
 // ---------- Stats ----------
 const TOL_WORDS = { 40:'EASY', 25:'MEDIUM', 15:'HARD' };
 // What the numbers belong to. Scales: the key, scale (and minor form) or arpeggio, octaves and tolerance.
-// Sight Reading: the key on the stave (whichever other keys were picked on the star), level and tolerance.
+// Sight Reading: the exact major or minor key on the stave (whichever page it came from), level and tolerance.
 function statsFor(tolerance = settings.tol) {
   const tol = TOL_WORDS[tolerance] || `±${tolerance} cents`, k = state.key;
   if (settings.tab === 'scales') {
@@ -1476,8 +1506,8 @@ function statsFor(tolerance = settings.tol) {
       title: arp ? `${k.name} arpeggio` : form ? `${k.name.replace(' minor', '')} ${form} minor scale` : `${k.name} scale`,
       sub: `${octs} octave${octs > 1 ? 's' : ''} · ${tol}` };
   }
-  const level = LEVELS.find(l => l.id === settings.level) || LEVELS[0];
-  return { id: ['sight', k.id, level.id, tolerance].join('|'), title: k.label, sub: `${level.name} · ${tol}` };
+  const level = sightLevel();
+  return { id: ['reading', k.id, level.id, tolerance].join('|'), title: `${k.name} sight reading`, sub: `${level.name} · ${tol}` };
 }
 // The scores live in this browser only, under celloSRstats:
 // { "scales|C|scale||2|25": { s: [83, 90], n: { "C3": [times played, times missed] } } }
@@ -1985,14 +2015,16 @@ function showStarKeys() {
     : STAR_KEYS.map(id => KEYS.find(k => k.id === id).label).join(' · ');
 }
 function syncKeyEnabled() {
-  const level = LEVELS.find(l => l.id === settings.level);
   // the minor scale form only matters for minor scales; 3 octaves only where it fits
   const sk = SCALE_KEYS.find(k => k.id === settings.scKey) || SCALE_KEYS[0];
   // the minor scale form only shows for minor keys (arpeggios don't use it, so it is greyed out for them)
   $('minorForm').classList.toggle('gone', !sk.minor);
   $('scMinor').disabled = settings.scType !== 'scale';
-  // Scale / Arpeggio work like a pair of linked buttons: pressing one releases the other
-  ['btnScale', 'btnArp'].forEach(id => $(id).setAttribute('aria-pressed', String($(id).dataset.type === settings.scType)));
+  // Open strings only suits a few keys, so a Practice Page greys it out for the others
+  [...$('level').options].forEach((o, i) => { o.disabled = onPractice() && !levelFits(LEVELS[i], sk); });
+  $('level').value = sightLevel().id;
+  // Scale / Arpeggio / Sight Reading are linked buttons: pressing one releases the others
+  ['btnScale', 'btnArp', 'btnSight'].forEach(id => $(id).setAttribute('aria-pressed', String($(id).dataset.type === settings.scType)));
   // The two spellings: a second linked pair, only there for the keys that can be written both ways
   const pair = spellingsOf(sk.id);
   $('spellToggle').classList.toggle('gone', !pair);
@@ -2013,10 +2045,10 @@ function bind(id, prop, parse, regen) {
   });
 }
 bind('level', 'level', String, true);
-['btnScale', 'btnArp'].forEach(id => $(id).addEventListener('click', () => {
+['btnScale', 'btnArp', 'btnSight'].forEach(id => $(id).addEventListener('click', () => {
   const t = $(id).dataset.type;
   if (settings.scType === t) return;        // already pressed
-  settings.scType = t; saveSettings(); syncKeyEnabled(); generate();
+  settings.scType = t; showPage(true);
 }));
 ['btnSharps', 'btnFlats'].forEach(id => $(id).addEventListener('click', () => {
   const pair = spellingsOf(settings.scKey), k = pair && pair[$(id).dataset.spell];
@@ -2081,17 +2113,19 @@ $('settingsPop').addEventListener('click', e => { if (e.target === e.currentTarg
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('settingsPop').hidden) openSettings(false); });
 addEventListener('hashchange', () => openSettings(false));
 
-// ---------- Tabs: Sight Reading / Scales and Arpeggios ----------
-function setTab(tab, regen = true) {
-  if (tab !== 'scales') tab = 'sight';
-  settings.tab = tab;
+// ---------- Which page: a Practice Page (one key), or Sight Reading in the keys picked on the star ----------
+// settings.tab says what is on the stave: 'scales' (a scale or an arpeggio) or 'sight' (a sight-reading line).
+function showPage(practice) {
+  const sc = practice && settings.scType !== 'sight';
+  settings.tab = sc ? 'scales' : 'sight';
   saveSettings();
-  const sc = tab === 'scales';
+  document.body.classList.toggle('practice', practice);
   document.body.classList.toggle('mode-scales', sc);
   $('newBtn').textContent = sc ? 'Start again' : 'New exercise';
   $('newBtn').title = sc ? 'Start the scale again (Enter)' : 'New exercise (Enter)';
   $('enterHelp').textContent = sc ? 'start again' : 'new exercise';
-  if (regen) generate();
+  syncKeyEnabled();
+  generate();
 }
 
 $('newBtn').addEventListener('click', () => { generate(); });
@@ -2114,8 +2148,8 @@ document.addEventListener('keydown', e => {
   else if (k === 'f' || k === 'F') cycleHint('fingers');
 });
 
-// ---------- Pages: the Circle of Fifths (home), Sight Reading, Scales and Arpeggios ----------
-// The address after # says which page:  (nothing) = the star,  #sight-reading?keys=C,F,  #scales?key=am
+// ---------- Pages: the Circle of Fifths (home), Sight Reading, the Practice Pages ----------
+// The address after # says which page:  (nothing) = the star,  #sight-reading?keys=C,F,  #scales?key=am (a Practice Page)
 // Old links to #sight-reading and #scales still work.
 function route() {
   const [page, query = ''] = location.hash.replace(/^#/, '').split('?');
@@ -2123,14 +2157,14 @@ function route() {
   stopPlayAll(); stopMic();
   if (page === 'scales') {
     const k = q.get('key');
-    if (k && SCALE_KEYS.some(x => x.id === k)) { settings.scKey = k; syncKeyEnabled(); }
+    if (k && SCALE_KEYS.some(x => x.id === k)) settings.scKey = k;
     document.body.classList.remove('view-home');
-    setTab('scales');
+    showPage(true);
   } else if (page === 'sight-reading') {
     STAR_KEYS = starKeysFrom(q.get('keys'));
     showStarKeys();
     document.body.classList.remove('view-home');
-    setTab('sight');
+    showPage(false);
   } else {
     document.body.classList.add('view-home');
   }
@@ -2304,7 +2338,7 @@ const items=keys.map(([maj,min],i)=>{
   const minD=`M${P(0,0)}L${P(D,-W)}L${C-SIG_R},${y0}A${a} ${C+SIG_R},${y0}L${P(D,W)}Z`;
   [['maj',majD,`${maj} major`],['min',minD,`${min.replace('m',' minor').replace('/',' or ')}`]].forEach(([h,d,name])=>{
     const hp=el('path',{class:'half','data-half':h,d},g);
-    el('title',{},hp).textContent=`Scales and arpeggios: ${name}`;
+    el('title',{},hp).textContent=`Practice page: ${name}`;
   });
   const labs=[label(g,maj,LAB_MAJ-(maj.includes('/')?3:0)),label(g,min,LAB_MIN),sigG];
   return {g,wrap,deg,labs};
@@ -2375,7 +2409,7 @@ function zoomIn(i){
   zoomIdx=i; setTargets();                  // all the others fade
   lifted.appendChild(items[i].wrap);        // draw it above the centre button while it is lifted out
   // the zoomed-in Help Box names this diamond's two keys
-  document.getElementById('hb4').innerHTML=`<b>PRACTICE SCALES AND ARPEGGIOS.</b> Now select your key. Tap the top for ${SCALE_NAMES[i][0]}, the bottom for ${SCALE_NAMES[i][1]}`;
+  document.getElementById('hb4').innerHTML=`<b>PRACTICE ONE KEY.</b> Now select your key. Tap the top for ${SCALE_NAMES[i][0]}, the bottom for ${SCALE_NAMES[i][1]}`;
   let target=-items[i].deg; if(target<-180)target+=360; // turn the shortest way
   // 1: lift the diamond out of the star, 2: turn it upright and zoom in
   tween({sep:0,rot:0,zoom:0,idx:i},{idx:i,sep:SEP,rot:0,zoom:0},380,()=>{
@@ -2577,7 +2611,7 @@ draw(cur);
     ['#micBtn', 'Tap when you’re ready to play!'],
   ];
   const STEPS = {
-    scales: [['#typeToggle', 'Scale or Arpeggio? Tap the one you want to practice'], ...SHARED],
+    practice: [['#typeToggle', 'Scale, Arpeggio or Sight Reading? Tap the one you want to practice'], ...SHARED],
     sight:  [['#starKeys', 'Here are the keys you’re working on', 'textEnd'], ...SHARED],   // points at the end of the first line of the list
   };
   let page = null, step = -1;
@@ -2672,7 +2706,7 @@ draw(cur);
   }
   function sync() {
     const b = document.body.classList;
-    const now = b.contains('help-on') && !b.contains('view-home') ? (b.contains('mode-scales') ? 'scales' : 'sight') : null;
+    const now = b.contains('help-on') && !b.contains('view-home') ? (b.contains('practice') ? 'practice' : 'sight') : null;
     if (now !== page) { page = now; step = now ? 0 : -1; if (stopGlide) stopGlide(); setTimeout(() => place(true), 60); }
   }
   document.getElementById('tourNext').addEventListener('click', () => {

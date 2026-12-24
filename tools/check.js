@@ -360,6 +360,40 @@ async function runScales(name, contextOptions) {
     if ((await look()).title !== sName) problems.push(`Sharps did not go back to ${sName}`);
   }
 
+  // Sight Reading, the third button: this key only, starting on its key note, with the sight-reading buttons and settings
+  await page.click('#btnSight');
+  if (await page.getAttribute('#btnSight', 'aria-pressed') !== 'true' || await page.getAttribute('#btnScale', 'aria-pressed') !== 'false') problems.push('pressing Sight Reading did not release Scale');
+  if (!/Play all/.test(await page.textContent('#playAllBtn')) || await page.isVisible('#playLoopBtn') || (await page.textContent('#newBtn')).trim() !== 'New exercise') problems.push('Sight Reading on a practice page should have Play all and New exercise, and no Play continuous');
+  if (await page.isVisible('.cur-key') || await page.isVisible('#starKeys')) problems.push('a practice page should name its key once, in the title');
+  if (!(await page.isVisible('#khName'))) problems.push('the key title went away on Sight Reading');
+  const choose = (id, v) => page.selectOption(id, v, { force: true });
+  const first = () => page.locator('#staff .note-g text.nm').first().textContent();
+  const levels = await page.$$eval('#level option', os => os.map(o => o.value));
+  for (const k of keys) {
+    await setKey(k);
+    const title = await page.textContent('#khName'), tonic = title.split(' ')[0], openOk = ['C', 'am', 'G', 'dm', 'gm'].includes(k);
+    if (await page.$eval('#level option[value=open]', o => o.disabled) === openOk) problems.push(`Open strings should ${openOk ? '' : 'not '}be offered in ${title}`);
+    for (const lv of levels) for (const style of ['step', 'leaps', 'random']) {
+      if (lv === 'open' && !openOk) continue;
+      await choose('#level', lv); await choose('#style', style);
+      if (await first() !== tonic) problems.push(`${title} sight reading (${lv}, ${style}) starts on ${await first()}`);
+      if (await count() !== 12) problems.push(`${title} sight reading (${lv}, ${style}) has ${await count()} notes`);
+    }
+    if (await page.textContent('#stTitle') !== `${title} sight reading`) problems.push(`the STATS title for ${title} is "${await page.textContent('#stTitle')}"`);
+  }
+  // a saved Open strings level gives way to the next one up in a key it doesn't suit, and comes back in one it does
+  await setKey('C'); await choose('#level', 'open'); await setKey('Eb');
+  if (await page.inputValue('#level') !== 'cg1' || await first() !== 'E♭') problems.push('E flat should not use the Open strings level');
+  await setKey('C');
+  if (await page.inputValue('#level') !== 'open') problems.push('the Open strings level was not kept for C major');
+  await choose('#level', 'all1'); await choose('#style', 'step');
+  await page.reload();
+  if (await page.getAttribute('#btnSight', 'aria-pressed') !== 'true') problems.push('a reload lost the choice of Sight Reading');
+  await setKey('F#');   // the widest title panel: five buttons
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (wide > 0) problems.push(`the page is ${wide}px wider than the screen with five buttons`);
+  await page.screenshot({ path: path.join(outDir, `check-practice-sight-${name}.png`), fullPage: true });
+
   await setKey('D');
   await setType('scale');
   await page.click('#micBtn');
@@ -416,9 +450,9 @@ async function runStar(name, contextOptions) {
   await page.click('#hubcap', { force: true });
   await page.waitForSelector('#newBtn');
   const seen = new Set();
-  for (let i = 0; i < 25; i++) { await page.click('#newBtn'); seen.add(await page.textContent('#thisKey')); }
-  const want = ['C major / A minor', 'F major / D minor'];
-  if ([...seen].some(k => !want.includes(k)) || seen.size !== 2) problems.push(`picking C and F gave the keys: ${[...seen].join(', ')}`);
+  for (let i = 0; i < 50; i++) { await page.click('#newBtn'); seen.add(await page.textContent('#thisKey')); }
+  const want = ['C major', 'A minor', 'F major', 'D minor'];
+  if ([...seen].some(k => !want.includes(k)) || seen.size !== 4) problems.push(`picking C and F gave the keys: ${[...seen].join(', ')}`);
   // zoom in on G/Em (second click) and click the bottom half: E minor scales
   await page.click('#toStar');
   await page.waitForSelector('#home .key');
@@ -437,7 +471,7 @@ async function runStar(name, contextOptions) {
   if (await page.getAttribute('#helpBtn', 'aria-pressed') !== 'true') problems.push('the Help Button did not switch on');
   // on the Scales page, the Help Boxes start with the Scale / Arpeggio buttons and step on with Next
   await page.waitForTimeout(300);
-  if (!/^Scale or Arpeggio\? Tap the one you want to practice$/.test(await page.textContent('#tourText')) || !(await page.isVisible('#tourBox'))) problems.push('the first Scales Help Box did not appear');
+  if (!/^Scale, Arpeggio or Sight Reading\? Tap the one you want to practice$/.test(await page.textContent('#tourText')) || !(await page.isVisible('#tourBox'))) problems.push('the first Scales Help Box did not appear');
   await page.click('#tourNext');
   if (!/Change your settings here/.test(await page.textContent('#tourText'))) problems.push('Next did not move to the second Help Box');
   await page.click('#tourNext'); await page.click('#tourNext');
@@ -627,14 +661,17 @@ async function runStats(name, contextOptions) {
   // Sight Reading: the box follows the key on the stave, whichever keys were picked together
   await page.goto(page_url + '#sight-reading?keys=C,F'); await choose('#length', '8');
   const key = async () => (await page.textContent('#thisKey')).trim(), sub = '1st position — all strings · MEDIUM';
-  const until = async k => { for (let i = 0; i < 60 && await key() !== k; i++) await page.click('#newBtn'); };
-  await until('F major / D minor');
+  const until = async k => { for (let i = 0; i < 80 && await key() !== k; i++) await page.click('#newBtn'); };
+  await until('D minor');
   await page.click('#micBtn'); await page.waitForTimeout(300); await play();
-  await expect(`F major / D minor / ${sub} / 1 100% 100% 1 / `, 'after sight-reading in F');
-  await until('C major / A minor');
-  await expect(`C major / A minor / ${sub} / none / `, 'with C major on the stave');
-  await page.goto(page_url + '#sight-reading?keys=F,Bb'); await until('F major / D minor');
-  await expect(`F major / D minor / ${sub} / 1 100% 100% 1 / `, 'back in F with other keys picked');
+  await expect(`D minor sight reading / ${sub} / 1 100% 100% 1 / `, 'after sight-reading in D minor');
+  await until('F major');
+  await expect(`F major sight reading / ${sub} / none / `, 'with its relative major on the stave');
+  await page.goto(page_url + '#sight-reading?keys=F,Bb'); await until('D minor');
+  await expect(`D minor sight reading / ${sub} / 1 100% 100% 1 / `, 'back in D minor with other keys picked');
+  // the practice page for the same key shares those scores
+  await page.goto(page_url + '#scales?key=dm'); await page.click('#btnSight');
+  await expect(`D minor sight reading / ${sub} / 1 100% 100% 1 / `, 'on the D minor practice page');
   await browser.close();
   return { name: 'stats ' + name, errors, problems, shot };
 }
