@@ -360,6 +360,28 @@ async function runScales(name, contextOptions) {
     if ((await look()).title !== sName) problems.push(`Sharps did not go back to ${sName}`);
   }
 
+  // the key's name and signature open a list of every key, in alphabetical order; choosing one stays on the same button
+  await setKey('Bb');
+  for (const [type, pick, want] of [['#btnArp', 'am', 'A minor'], ['#btnSight', 'Gb', 'G♭ major'], ['#btnScale', 'c#m', 'C♯ minor']]) {
+    await page.click(type);
+    await page.click('#keyBtn', { position: { x: 20, y: 20 } });
+    const names = await page.locator('#keyList button').evaluateAll(bs => bs.map(b => b.lastChild.textContent));
+    if (names.length !== 26 || names.slice(0, 7).join() !== 'A major,A minor,A♭ major,B major,B minor,B♭ major,B♭ minor') problems.push(`the key list is wrong: ${names.join()}`);
+    const lb = await page.locator('#keyList').boundingBox(), vp = page.viewportSize();
+    if (lb.x < 0 || lb.x + lb.width > vp.width || lb.y + lb.height > vp.height) problems.push('the key list does not fit on the screen');
+    if (type === '#btnArp') await page.screenshot({ path: path.join(outDir, `check-keylist-${name}.png`) });
+    await page.click(`#keyList [data-key="${pick}"]`);
+    if (await page.isVisible('#keyList') || await page.textContent('#khName') !== want) problems.push(`choosing ${want} from the key list gave ${await page.textContent('#khName')}`);
+    if (await page.getAttribute(type, 'aria-pressed') !== 'true') problems.push('changing key moved off the chosen button');
+    if (!page.url().endsWith('key=' + encodeURIComponent(pick))) problems.push(`the address did not follow the key list to ${want}`);
+  }
+  await page.click('#keyBtn'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  if (await page.textContent('#khName') !== 'D major' || await page.isVisible('#keyList')) problems.push('the arrow keys and Enter did not choose from the key list');
+  await page.click('#keyBtn'); await page.keyboard.press('Escape');
+  if (await page.isVisible('#keyList')) problems.push('Esc did not close the key list');
+  await page.click('#keyBtn'); await page.click('.staff-card', { position: { x: 5, y: 5 }, force: true });
+  if (await page.isVisible('#keyList')) problems.push('a tap elsewhere did not close the key list');
+
   // Sight Reading, the third button: this key only, starting on its key note, with the sight-reading buttons and settings
   await page.click('#btnSight');
   if (await page.getAttribute('#btnSight', 'aria-pressed') !== 'true' || await page.getAttribute('#btnScale', 'aria-pressed') !== 'false') problems.push('pressing Sight Reading did not release Scale');

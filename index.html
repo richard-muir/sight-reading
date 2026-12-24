@@ -304,6 +304,21 @@
   #app .kh-text { flex:1; min-width:180px; }
   #app .kh-text h2 { margin:0; font-family:"Fell",Georgia,serif; font-weight:400; font-size:46px; line-height:1.05; letter-spacing:1px; color:#e6cf92; text-shadow:0 2px 0 #000, 0 0 18px rgba(230,207,146,.25); }
   #app .kh-text p { margin:2px 0 0; font-family:"Fell",Georgia,serif; font-style:italic; font-size:18px; color:#a8a07f; }
+  /* the key signature and name as a button, and the list of keys that drops down from it */
+  #app .kh-pick { position:relative; display:flex; align-items:center; gap:18px 26px; margin-right:auto; }
+  #app .kh-pick .kh-text { flex:0 1 auto; min-width:0; }
+  #app .kh-chev { flex:none; margin-left:-8px; color:#e6cf92; transition:transform .15s; }
+  #app .kh-pick.open .kh-chev { transform:rotate(180deg); }
+  #app #keyBtn { position:absolute; inset:-6px -12px -6px -6px; padding:0; background:none; border:1px solid transparent; border-radius:9px; box-shadow:none; transform:none; cursor:pointer; }
+  #app #keyBtn:hover, #app .kh-pick.open #keyBtn { background:rgba(230,207,146,.09); border-color:rgba(230,207,146,.45); }
+  #app #keyBtn:focus-visible, #app #keyList button:focus-visible { outline:3px solid #69a7ff; outline-offset:-1px; }
+  #app #keyList { position:absolute; z-index:42; top:calc(100% + 12px); left:-6px; width:290px; max-width:calc(100vw - 48px); box-sizing:border-box; padding:6px; overflow-y:auto; overscroll-behavior:contain;
+    background:#0b2c33; border:2px solid #b69a5c; border-radius:8px; box-shadow:0 0 0 1px #3d2e14, 0 10px 26px rgba(0,0,0,.65); }
+  #app #keyList[hidden] { display:none; }
+  #app #keyList button { display:flex; align-items:center; justify-content:flex-start; gap:16px; width:100%; padding:5px 8px; text-align:left; font-size:21px; color:#f0e2bd; background:none; border:0; border-radius:6px; box-shadow:none; transform:none; }
+  #app #keyList button:hover { background:rgba(230,207,146,.16); }
+  #app #keyList button[aria-selected="true"] { color:#1f1508; background:linear-gradient(#fff0c2 0%,#e8c97f 50%,#bf9a52 100%); }
+  #app #keyList svg { flex:none; height:42px; width:auto; background:#f3ead1; border-radius:4px; box-shadow:inset 0 0 0 1px #8f7646; }
   #app .kh-toggles { display:flex; flex-direction:column; gap:12px; }
   #app .kh-toggle { display:flex; gap:12px; }
   /* on a wide screen the two pairs sit side by side, with a wider gap between them so they read as two pairs */
@@ -330,6 +345,8 @@
     #app header.exhead p { font-size:14px; }
     #app .keyhead { gap:12px 16px; }
     #app .kh-text h2 { font-size:32px; }
+    #app .kh-pick { gap:14px; } #app .kh-chev { margin-left:-4px; }
+    @media (max-width: 359px) { #app .kh-text h2 { font-size:26px; } }
     #app .kh-sig svg { height:58px; }
     #app .cur-key .kh-sig svg { height:46px; } #app .cur-key #thisKey { font-size:20px; } #app .kh-keysline #starKeys { font-size:17px; }
     #app .kh-keys { min-width:0; flex-basis:100%; }
@@ -501,8 +518,14 @@
 <div class="wrap" id="main">
   <!-- Practice Pages: the key chosen on the star, its key signature, the two-spellings buttons (two keys only) and the Scale / Arpeggio / Sight Reading buttons -->
   <div class="card keyhead practice-ctl">
-    <div class="kh-sig"><svg id="sigStaff" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div>
-    <div class="kh-text"><h2 id="khName"></h2><p id="khSig"></p></div>
+    <!-- the key signature and the key's name are one button (#keyBtn lies over both): it opens the list of every key -->
+    <div class="kh-pick" id="keyPick">
+      <div class="kh-sig"><svg id="sigStaff" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div>
+      <div class="kh-text"><h2 id="khName"></h2><p id="khSig"></p></div>
+      <svg class="kh-chev" viewBox="0 0 20 12" width="20" height="12" aria-hidden="true"><path d="M2 2 L10 10 L18 2" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <button type="button" id="keyBtn" title="Change key" aria-haspopup="listbox" aria-expanded="false" aria-controls="keyList"></button>
+      <div id="keyList" role="listbox" aria-label="Choose a key" hidden></div>
+    </div>
     <div class="kh-toggles">
       <!-- only for the keys with two spellings: F♯ / G♭ major and D♯ / E♭ minor -->
       <div class="kh-toggle gone" id="spellToggle" role="group" aria-label="Written in sharps or flats">
@@ -1070,13 +1093,15 @@ function generateScale() {
 function showKeyHead(key) {
   $('khName').textContent = key.name;
   $('khName').dataset.key = key.id;
+  $('keyBtn').setAttribute('aria-label', `${key.name}. Change key`);
   $('khSig').textContent = key.sharps ? `${key.sharps} sharp${key.sharps > 1 ? 's' : ''}` : key.flats ? `${key.flats} flat${key.flats > 1 ? 's' : ''}` : 'no sharps or flats';
   drawKeySig($('sigStaff'), key);
 }
 // A key signature on a little bass staff of its own (used by both page titles)
-function drawKeySig(svg, key) {
+// room: how many sharps or flats to leave space for, so that the ones in the key list are all the same length
+function drawKeySig(svg, key, room) {
   svg.innerHTML = '';
-  const n = key.sharps + key.flats, w = 62 + n * 11 + 12;
+  const n = room || key.sharps + key.flats, w = 62 + n * 11 + 12;
   svg.setAttribute('viewBox', `0 0 ${w} 70`);
   svg.style.aspectRatio = `${w} / 70`;   // keeps its width in step with its height
   const saveTop = TOP, saveBottom = BOTTOM;
@@ -2053,10 +2078,63 @@ bind('level', 'level', String, true);
 ['btnSharps', 'btnFlats'].forEach(id => $(id).addEventListener('click', () => {
   const pair = spellingsOf(settings.scKey), k = pair && pair[$(id).dataset.spell];
   if (!k || k === settings.scKey) return;   // already pressed
-  settings.scKey = k; saveSettings(); syncKeyEnabled();
-  history.replaceState(null, '', '#scales?key=' + encodeURIComponent(k));   // so a reload keeps the choice
-  generate();
+  changeKey(k);
 }));
+// Swap the Practice Page to another key, staying on Scale, Arpeggio or Sight Reading
+function changeKey(id) {
+  settings.scKey = id; saveSettings(); syncKeyEnabled();
+  history.replaceState(null, '', '#scales?key=' + encodeURIComponent(id));   // so a reload keeps the choice
+  generate();
+}
+
+// ---------- The list of keys that drops down from the key's name ----------
+// Alphabetical: by letter, then plain, flat, sharp, and major before minor. F♯/G♭ major and D♯/E♭ minor are listed under both names.
+const accOrder = k => [0, -1, 1].indexOf(k.acc);
+const KEY_LIST = [...SCALE_KEYS].sort((a, b) => LETTERS[a.li].localeCompare(LETTERS[b.li]) || accOrder(a) - accOrder(b) || a.minor - b.minor);
+function openKeyList(open) {
+  const list = $('keyList'), btn = $('keyBtn');
+  if (open && !list.children.length) KEY_LIST.forEach(k => {
+    const b = document.createElement('button'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    b.type = 'button'; b.dataset.key = k.id; b.setAttribute('role', 'option');
+    svg.setAttribute('aria-hidden', 'true');
+    drawKeySig(svg, k, 6);
+    b.append(svg, k.name);
+    list.appendChild(b);
+  });
+  list.hidden = !open;
+  $('keyPick').classList.toggle('open', open);
+  btn.setAttribute('aria-expanded', String(open));
+  if (!open) return;
+  // as tall as fits on the screen below the title, opened at the current key
+  list.style.maxHeight = Math.max(220, Math.min(480, innerHeight - btn.getBoundingClientRect().bottom - 24)) + 'px';
+  [...list.children].forEach(b => b.setAttribute('aria-selected', String(b.dataset.key === settings.scKey)));
+  const now = list.querySelector('[aria-selected="true"]');
+  list.scrollTop = now.offsetTop - (list.clientHeight - now.offsetHeight) / 2;
+  now.focus({ preventScroll: true });
+  list.scrollIntoView({ block: 'nearest' });
+}
+$('keyBtn').addEventListener('click', () => openKeyList($('keyList').hidden));
+$('keyList').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  openKeyList(false);
+  if (e.detail === 0) $('keyBtn').focus();   // chosen with the keyboard: carry on from the title
+  if (b.dataset.key !== settings.scKey) changeKey(b.dataset.key);
+});
+$('keyPick').addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const list = $('keyList'), items = [...list.children], at = items.indexOf(document.activeElement);
+  const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[e.key];
+  if (list.hidden) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); openKeyList(true); }
+    else if (e.key !== 'Enter' && e.key !== ' ') return;   // the page's own shortcuts still work
+  } else if (e.key === 'Escape') { openKeyList(false); $('keyBtn').focus(); }
+  else if (e.key === 'Tab') { openKeyList(false); $('keyBtn').focus(); }
+  else if (to !== undefined) { e.preventDefault(); if (items[to]) items[to].focus(); }
+  e.stopPropagation();   // so the arrows, Space and Enter don't also move or play the notes
+});
+document.addEventListener('pointerdown', e => { if (!$('keyList').hidden && !$('keyPick').contains(e.target)) openKeyList(false); });
+addEventListener('hashchange', () => openKeyList(false));
 bind('scMinor', 'scMinor', String, true);
 bind('scOct', 'scOct', Number, true);
 bind('length', 'length', Number, true);
